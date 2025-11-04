@@ -1,35 +1,36 @@
-openapi: 3.0.0
-servers:
-  - url: "http://localhost:3000"
+openapi: 3.0.3
 info:
-  title: WASAText API
-  description: WASAText app backend REST API
-  version: 1.0.0
-
+  title: Simplified login API specification
+  description: |-
+    This OpenAPI document describes the simplified login API.
+    Copy and paste the API from the `paths` key to your OpenAPI document.
+  version: "1"
 paths:
   /session:
     post:
-      tags: ["login"]
       summary: Logs in the user
-      description: |-
-        If the user does not exist, it will be created,
-        and an identifier is returned.
-        If the user exists, the user identifier is returned.
+      description: Allows a user to log in by providing their name.
       operationId: doLogin
+      tags: [login]
+      security:
+        - bearerAuth: []
       requestBody:
-      description: User details
-      content:
-        application/json:
-          schema:
-            type: object
-            properties:
-              name:
-                type: string
-                example: Maria
-                pattern: 'ˆ.*?$'
-                minLength: 3
-                maxLength: 16
         required: true
+        description: User details
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Request body for user login
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 3
+                  maxLength: 16
+                  pattern: '^[a-zA-Z0-9_]+$'
+                  description: Name of the user
+                  example: Maria
       responses:
         '201':
           description: User log-in action successful
@@ -37,19 +38,9 @@ paths:
             application/json:
               schema:
                 type: object
+                description: Response body for successful login
                 properties:
-                  identifier:
-                    # change here if you decide to use an integer
-                    # or any other type of identifier
+                  message:
                     type: string
-                    example: "abcdef012345"
-    /moduser:
-      post:
-        content:
-          application/json:
-            schema:
-              type: 
-
-  
-  
-   
+                    description: Success message
+                    example: User logged in successfully.

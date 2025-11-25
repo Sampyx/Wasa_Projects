@@ -1,46 +1,360 @@
 openapi: 3.0.3
 info:
-  title: Simplified login API specification
+  title: WASATEXT API specification
   description: |-
-    This OpenAPI document describes the simplified login API.
-    Copy and paste the API from the `paths` key to your OpenAPI document.
-  version: "1"
+    This document contains the API specifications of the WASAText project,
+    supporting single and group chats accessible via PC.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:3000
+
 paths:
-  /session:
+  /login:
     post:
-      summary: Logs in the user
-      description: Allows a user to log in by providing their name.
-      operationId: doLogin
-      tags: [login]
-      security:
-        - bearerAuth: []
+      summary: User login
+      description: Authenticates a user and returns a session token.
       requestBody:
         required: true
-        description: User details
         content:
           application/json:
             schema:
               type: object
-              description: Request body for user login
-              required: [name]
               properties:
-                name:
-                  type: string
-                  minLength: 3
-                  maxLength: 16
-                  pattern: '^[a-zA-Z0-9_]+$'
-                  description: Name of the user
-                  example: Maria
+                username:
+                  $ref: '#/components/schemas/User/properties/username'
       responses:
-        '201':
-          description: User log-in action successful
+        '200':
+          description: Successful login
           content:
             application/json:
               schema:
                 type: object
-                description: Response body for successful login
                 properties:
-                  message:
+                  token:
                     type: string
-                    description: Success message
-                    example: User logged in successfully.
+                    description: Session token for authenticated requests.
+                    example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        '404':
+          description: User not found
+  /search/users:
+    get:
+      summary: Search for users
+      description: Search other users by username to start a new chat.
+      operationId: searchUsers
+      parameters:
+        - in: query
+          name: query
+          schema:
+            type: string
+          description: Part of the username to search for.
+      responses:
+        '200':
+          description: List of matching users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User/properties/username'
+                  $ref: '#/components/schemas/User/properties/display_name'
+  /chats:
+    get:
+      summary: Get chat list
+      description: Retrieve the list of chats for the authenticated user.
+      operationId: getMyChats
+      parameters:
+        - in: header
+          name: User-Token
+          required: true
+          schema:
+            type: integer
+          description: Token identifying the user who is asking for the list.
+      responses:
+        '200':
+        description: Succesful retrieval of chats
+        content:
+          application/json:
+            schema:
+              type: array
+              description: List of chats
+              minItems: 0
+              maxItems: 1000
+              items:
+                $ref: '#/components/schemas/Chat'
+        104:
+          description: No chats found
+  /chats/{chat_id}/messages:
+    get:
+      summary: Get messages in a chat
+      description: Retrieve messages for a specific chat.
+      operationId: getChatMessages
+      parameters:
+        - in: path
+          name: chat_id
+          required: true
+          schema:
+            type: integer
+          description: Unique identifier of the chat.
+        - in: header
+          name: User-Token
+          required: true
+          schema:
+            type: integer
+          description: Token identifying the user who is requesting messages.
+      responses:
+        '200':
+          description: Successful retrieval of messages , list of messages
+          content:
+            application/json:
+              schema:
+                type: array
+                description: List of messages in the chat
+                minItems: 0
+                maxItems: 10000
+                items:
+                  $ref: '#/components/schemas/Message'
+        '403':
+          description: User not authorized to access this chat
+    post:
+      summary: Send a message in a chat
+      description: Send a new message to a this chat.
+      operationId: sendMessage
+      parameters:
+        - in: path
+          name: chat_id
+          required: true
+          schema:
+            type: integer
+          description: Unique identifier of the chat.
+        - in: header
+          name: User-Token
+          required: true
+          schema:
+            type: integer
+          description: Token identifying the user who is sending the message.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+                  description: Text content of the message.
+                content_type:
+                  type: string
+                  enum: [text, image]
+                  description: Type of the message content.
+      responses:
+        '201':
+          description: Message sent successfully
+        '403':
+          description: User not authorized to send messages in this chat
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  responses:
+    NotFoundError:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            type: object
+            description: Error response for not found resources
+            properties:
+              error:
+                type: string
+                description: Error message
+                example: Not found
+
+    UnauthorizedError:
+      description: Unauthorized access
+      content:
+        application/json:
+          schema:
+            type: object
+            description: Error response for unauthorized access
+            properties:
+              error:
+                type: string
+                description: Error message
+                example: Unauthorized
+
+    ValidationError:
+      description: Invalid input data
+      content:
+        application/json:
+          schema:
+            type: object
+            description: Error response for invalid input data
+            properties:
+              error:
+                type: string
+                description: Error message
+                example: Invalid input
+
+  schemas:
+    # -------------------------
+    # USER SCHEMA
+    # -------------------------
+    User:
+      title: User
+      description: Represents a single User in WASAText
+      type: object
+      required:
+        - user_id
+        - username
+      properties:
+        user_id:
+          type: integer
+          description: Unique user identifier.
+          example: 2
+        username:
+          type: string
+          minLength: 4
+          maxLength: 40
+          pattern: "^[a-zA-Z0-9._]+$"
+          description: Unique handle for the user.
+          example: bruceWANG
+        profile_picture_url:
+          type: string
+          format: uri
+          description: URL of the user's profile picture.
+          example: https://photo.com/profile.jpg
+
+    # -------------------------
+    # CHAT (CONVERSATION) SCHEMA
+    # -------------------------
+    Chat:
+      title: Chat
+      description: Identifies a conversation between users (individual or group).
+      type: object
+      required:
+        - chat_id
+        - chat_type
+      properties:
+        chat_id:
+          type: integer
+          description: Unique chat identifier.
+          example: 5
+        chat_type:
+          type: string
+          enum: [individual, group]
+          description: Type of conversation.
+          example: group
+        group_name:
+          type: string
+          nullable: true
+          description: Name of the chat (required for groups, null for individual).
+          example: "Family Group"
+        group_icon:
+          type: string
+          format: uri
+          nullable: true
+          description: URL of the group chat icon.
+        created_at:
+          type: string
+          format: date-time
+          description: Timestamp when the chat was created.
+          example: "2023-10-01T12:00:00Z"
+        last_message:
+          $ref: '#/components/schemas/MessagePreview'
+
+    # -------------------------
+    # MESSAGE PREVIEW SCHEMA
+    # -------------------------
+    # I added this so your Chat object stays clean. 
+    # This represents the "snippet" shown in the list.
+    MessagePreview:
+      type: object
+      properties:
+        content_preview:
+          nullable : true
+          type: string
+          maxLength: 50
+          description: Truncated text or icon of photo.
+          example: "Hey, are we still on for..."
+        timestamp:
+          type: string
+          format: date-time
+        sender_username:
+          type: string
+          example: "bruceWANG"
+
+    # -------------------------
+    # MESSAGE SCHEMA
+    # -------------------------
+    # You will need this for the "Visualizzazione Chat" section
+    Message:
+      title: Message
+      type: object
+      properties:
+        message_id:
+          type: integer
+          example: 500
+        conversation_id:
+          type: integer
+          example: 5
+        sender:
+          $ref: '#/components/schemas/User' # Re-using User definition
+        content:
+          type: string
+          description: Text content (if text message).
+          example: "Hello everyone!"
+        content_type:
+          type: string
+          enum: [text, image]
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [sent,received, read]
+          description: "sent (1 check), received (2 checks), read (2 checks with red color)"
+        reactions:
+          type: array
+          description: List of reactions to this message.
+          items:
+            $ref: '#/components/schemas/Reaction'
+    GroupMember:
+      title: GroupMember
+      type: object
+      properties:
+        user_id:
+          type: integer
+        chat_id:
+          type: integer
+        joined_at:
+          type: string
+          format: date-time
+          description: Timestamp when the user joined the group.
+    Reaction:
+      title: Message Reaction
+      type: object
+      required:
+        - emoji
+        - user
+      properties:
+        reaction_id:
+          type: integer
+          description: Unique ID of this specific reaction instance.
+        emoji:
+          type: string
+          description: The emoticon character or comments 
+          example: "👍"
+        user:
+          $ref: '#/components/schemas/User' # Re-using User definition
+
+      
+
+          
+
+
+
+        
+
+
+

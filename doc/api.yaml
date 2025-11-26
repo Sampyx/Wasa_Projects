@@ -5,20 +5,35 @@ info:
     This document contains the API specifications of the WASAText project,
     supporting single and group chats accessible via PC.
   version: "1.0.0"
+
+tags:
+  - name: user
+    description: Operations related to user settings and profile.
+  - name: chat
+    description: Operations related to chat management.
+  - name: message
+    description: Operations related to message handling.
+  - name: group
+    description: Operations related to group management.
+  - name: login
+    description: User authentication operations.
+
 servers:
   - url: http://localhost:3000
-
 
 security:
   - bearerAuth: []
 
+# --------------------
+# PATHS
+# --------------------
 paths:
-
   /login:
     post:
       summary: User login
       description: Authenticates a user and returns a session token.
       operationId: doLogin
+      tags: [login]
       security: [] # No auth required here
       requestBody:
         required: true
@@ -26,6 +41,7 @@ paths:
           application/json:
             schema:
               type: object
+              required: [username]
               properties:
                 username:
                   type: string
@@ -37,22 +53,19 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  id:
-                    type: integer
-                    description: The User ID to use as the Bearer Token.
+                $ref: '#/components/schemas/User'
         '400':
-          description: Invalid input
+          $ref: '#/components/responses/ValidationError'
 
   # --------------------
   # SETTINGS / PROFILE
   # --------------------
   /settings/username:
-    put:
+    patch:
       summary: Update user profile
       description: Update the profile username of the logged-in user.
       operationId: setMyUserName
+      tags: [user]
       requestBody:
         required: true
         content:
@@ -70,12 +83,23 @@ paths:
       responses:
         '200':
           description: Username updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/UnauthorizedError'
+        '406':
+          $ref: '#/components/responses/NotFoundError'
 
   /settings/photo:
     put:
       summary: Update user profile picture URL
       description: Update the profile picture URL of the logged-in user.
       operationId: setMyPhoto
+      tags: [user]
       requestBody:
         required: true
         content:
@@ -88,9 +112,16 @@ paths:
                 newPictureUrl:
                   type: string
                   format: uri
+                  pattern: "^https?://.*$"
       responses:
         '200':
           description: Photo updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '403':
+          $ref: '#/components/responses/UnauthorizedError'
 
   # --------------------
   # SEARCH
@@ -100,11 +131,16 @@ paths:
       summary: Search for users
       description: Search other users by username to start a new chat.
       operationId: searchUsers
+      tags: [user]
       parameters:
         - in: query
           name: query
+          required: true
           schema:
             type: string
+            minLength: 1
+            maxLength: 40
+            pattern: "^[a-zA-Z0-9._]+$"
           description: Part of the username to search for.
       responses:
         '200':
@@ -113,32 +149,41 @@ paths:
             application/json:
               schema:
                 type: array
+                minItems: 0
+                maxItems: 1000
                 items:
                   $ref: '#/components/schemas/User'
+        '403':
+          $ref: '#/components/responses/UnauthorizedError'
 
   # --------------------
   # CONVERSATIONS (CHATS)
   # --------------------
   /conversations:
     get:
-      summary: Get chat list
-      description: Retrieve the list of chats for the authenticated user (Reverse Chronological).
+      summary: Get all chat list
+      description: Get the list of chats for the authenticated user (Reverse Chronological).
       operationId: getMyConversations
+      tags: [chat]
       responses:
         '200':
-          description: Succesful retrieval of chats
+          description: Succesful list of chats
           content:
             application/json:
               schema:
                 type: array
+                description: List of chats
                 items:
                   $ref: '#/components/schemas/Chat'
+        '403':
+          $ref: '#/components/responses/UnauthorizedError'
 
   /conversations/{conversationId}:
     get:
       summary: Get messages in a chat
       description: Retrieve messages for a specific chat.
       operationId: getConversation
+      tags: [chat]
       parameters:
         - in: path
           name: conversationId
@@ -147,18 +192,17 @@ paths:
             type: integer
       responses:
         '200':
-          description: Successful retrieval of messages
+          description: Successful find of messages
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  messages:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Message'
+                type: array
+                minItems: 0
+                maxItems: 1000
+                items:
+                  $ref: '#/components/schemas/Message'
         '403':
-          description: User not authorized
+          $ref: '#/components/responses/UnauthorizedError'
 
   # --------------------
   # MESSAGING
@@ -167,6 +211,7 @@ paths:
     post:
       summary: Send a message in a chat
       operationId: sendMessage
+      tags: [message]
       parameters:
         - in: path
           name: conversationId
@@ -179,46 +224,63 @@ paths:
           application/json:
             schema:
               type: object
+              required: [content, content_type]
               properties:
                 content:
                   type: string
+                  minLength: 1
+                  maxLength: 4096
                 content_type:
                   type: string
                   enum: [text, image]
       responses:
         '201':
           description: Message sent successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '403':
+          $ref: '#/components/responses/UnauthorizedError'
 
   /conversations/{conversationId}/messages/{messageId}:
     delete:
       summary: Delete a message
       operationId: deleteMessage
+      tags: [message]
       parameters:
         - in: path
           name: conversationId
           required: true
-          schema: { type: integer }
+          schema:
+            type: integer
         - in: path
           name: messageId
           required: true
-          schema: { type: integer }
+          schema:
+            type: integer
       responses:
         '204':
           description: Message deleted
+        '403':
+          $ref: '#/components/responses/UnauthorizedError'
 
   /conversations/{conversationId}/messages/{messageId}/forward:
     post:
       summary: Forward a message
       operationId: forwardMessage
+      tags: [message]
       parameters:
         - in: path
           name: conversationId
           required: true
-          schema: { type: integer }
+          schema:
+            type: integer
         - in: path
           name: messageId
           required: true
-          schema: { type: integer }
+          schema:
+            type: integer
       requestBody:
         required: true
         content:
@@ -232,23 +294,32 @@ paths:
       responses:
         '201':
           description: Message forwarded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '403':
+          $ref: '#/components/responses/UnauthorizedError'
 
   # --------------------
   # REACTIONS
   # --------------------
   /conversations/{conversationId}/messages/{messageId}/reactions:
-    put:
+    parameters:
+      - in: path
+        name: conversationId
+        required: true
+        schema:
+          type: integer
+      - in: path
+        name: messageId
+        required: true
+        schema:
+          type: integer
+    post:
       summary: React to message (Comment)
       operationId: commentMessage
-      parameters:
-        - in: path
-          name: conversationId
-          required: true
-          schema: { type: integer }
-        - in: path
-          name: messageId
-          required: true
-          schema: { type: integer }
+      tags: [message]
       requestBody:
         required: true
         content:
@@ -262,23 +333,23 @@ paths:
                   example: "👍"
       responses:
         '200':
-          description: Reacted
+          description: Reaction added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reaction'
+        '403':
+          $ref: '#/components/responses/UnauthorizedError'
 
     delete:
       summary: Remove reaction (Uncomment)
       operationId: uncommentMessage
-      parameters:
-        - in: path
-          name: conversationId
-          required: true
-          schema: { type: integer }
-        - in: path
-          name: messageId
-          required: true
-          schema: { type: integer }
+      tags: [message]
       responses:
         '204':
           description: Reaction removed
+        '403':
+          $ref: '#/components/responses/UnauthorizedError'
 
   # --------------------
   # GROUPS
@@ -287,6 +358,7 @@ paths:
     post:
       summary: Create a new group
       operationId: createGroup
+      tags: [group]
       requestBody:
         content:
           application/json:
@@ -294,23 +366,35 @@ paths:
               type: object
               required: [name, members]
               properties:
-                name: { type: string }
+                name:
+                  type: string
                 members:
                   type: array
-                  items: { type: integer }
+                  items:
+                    type: integer
+                  minItems: 1
+                  maxItems: 199
       responses:
         '201':
           description: Group created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chat'
+        '400':
+          $ref: '#/components/responses/ValidationError'
 
   /groups/{groupId}/members:
     put:
       summary: Add user to group
       operationId: addToGroup
+      tags: [group]
       parameters:
         - in: path
           name: groupId
           required: true
-          schema: { type: integer }
+          schema:
+            type: integer
       requestBody:
         required: true
         content:
@@ -319,62 +403,89 @@ paths:
               type: object
               required: [userId]
               properties:
-                userId: { type: integer }
+                userId:
+                  type: integer
       responses:
         '200':
           description: User added
+        '403':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
 
     delete:
       summary: Leave group
       operationId: leaveGroup
+      tags: [group]
       parameters:
         - in: path
           name: groupId
           required: true
-          schema: { type: integer }
+          schema:
+            type: integer
       responses:
         '204':
           description: Left group
+        '403':
+          $ref: '#/components/responses/UnauthorizedError'
 
   /groups/{groupId}/name:
     put:
       summary: Set group name
       operationId: setGroupName
+      tags: [group]
       parameters:
         - in: path
           name: groupId
           required: true
-          schema: { type: integer }
+          schema:
+            type: integer
       requestBody:
         content:
           application/json:
             schema:
               type: object
               properties:
-                name: { type: string }
+                name:
+                  type: string
       responses:
         '200':
           description: Updated
+        '403':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
 
   /groups/{groupId}/photo:
     put:
       summary: Set group photo
       operationId: setGroupPhoto
+      tags: [group]
       parameters:
         - in: path
           name: groupId
           required: true
-          schema: { type: integer }
+          schema:
+            type: integer
       requestBody:
         content:
           application/json:
             schema:
               type: object
               properties:
-                photo: { type: string }
+                photo:
+                  type: string
       responses:
         '200':
           description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chat'
+        '403':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
 
 # --------------------
 # COMPONENTS & SCHEMAS
@@ -398,7 +509,7 @@ components:
                 type: string
                 example: Not found
     UnauthorizedError:
-      description: Unauthorized access
+      description: Unauthorized or Forbidden
       content:
         application/json:
           schema:
@@ -407,6 +518,16 @@ components:
               error:
                 type: string
                 example: Unauthorized
+    ValidationError:
+      description: Invalid input data
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+                example: Validation error
 
   schemas:
     User:
@@ -421,17 +542,27 @@ components:
           example: 2
         username:
           type: string
+          minLength: 3
+          maxLength: 40
+          pattern: "^[a-zA-Z0-9_]+$"
           example: bruceWANG
         profile_picture_url:
           type: string
           format: uri
+          minLength: 10
+          maxLength: 2048
+          pattern: "^https?://.*$"
+          description: User's profile picture URL
+          example: "https://example.com/profiles/bruceWANG.jpg"
 
     Chat:
       title: Chat
       type: object
+      description: A conversation, either individual or group.
       required:
         - chat_id
         - chat_type
+        - members
       properties:
         chat_id:
           type: integer
@@ -443,7 +574,7 @@ components:
         group_name:
           type: string
           nullable: true
-          example: "Family Group"
+          example: "BrucwWANG Gang"
         group_icon:
           type: string
           format: uri
@@ -453,28 +584,46 @@ components:
           format: date-time
         last_message:
           $ref: '#/components/schemas/MessagePreview'
+        members:
+          type: array
+          minItems: 2
+          maxItems: 200
+          description: List of users in the chat
+          items:
+            $ref: '#/components/schemas/User'
 
     MessagePreview:
       type: object
       properties:
         content_preview:
-          nullable: true
           type: string
+          description: A short preview of the message or this '📷 Photo' for image
+          example: "📷 " #(for photo preview)
           maxLength: 50
         timestamp:
           type: string
           format: date-time
         sender_username:
           type: string
+          example: bruceWANG
 
     Message:
       title: Message
       type: object
+      description: A message within a conversation.
+      required:
+        - message_id
+        - chat_id
+        - sender
+        - content
+        - content_type
+        - timestamp
+        - status
       properties:
         message_id:
           type: integer
           example: 500
-        conversation_id:
+        chat_id:
           type: integer
           example: 5
         sender:
@@ -490,9 +639,10 @@ components:
           format: date-time
         status:
           type: string
-          enum: [sent, received, read]
+          enum: [received, read]
         reactions:
           type: array
+          minItems: 0
           items:
             $ref: '#/components/schemas/Reaction'
 
@@ -502,11 +652,15 @@ components:
       required:
         - emoji
         - user
+        - reaction_id
       properties:
         reaction_id:
           type: integer
         emoji:
           type: string
+          minLength: 1
+          maxLength: 1
+          pattern: '^.*$'
           example: "👍"
         user:
           $ref: '#/components/schemas/User'

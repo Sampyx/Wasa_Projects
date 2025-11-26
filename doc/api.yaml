@@ -4,7 +4,7 @@ info:
   description: |-
     This document contains the API specifications of the WASAText project,
     supporting single and group chats accessible via PC.
-  version: "1.0.0"
+  version: "2.0.0"
 
 tags:
   - name: user
@@ -586,7 +586,7 @@ components:
           $ref: '#/components/schemas/MessagePreview'
         members:
           type: array
-          minItems: 2
+          minItems: 1
           maxItems: 200
           description: List of users in the chat
           items:

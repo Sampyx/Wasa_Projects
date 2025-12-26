@@ -45,7 +45,10 @@ paths:
               properties:
                 username:
                   type: string
+                  description: The username to login with.
                   minLength: 3
+                  maxLength: 40
+                  pattern: "^[a-zA-Z0-9._]+$"
                   example: "Maria"
       responses:
         '200':
@@ -77,6 +80,7 @@ paths:
               properties:
                 newUsername:
                   type: string
+                  description: The new desired username.
                   minLength: 4
                   maxLength: 40
                   pattern: "^[a-zA-Z0-9._]+$"
@@ -111,7 +115,10 @@ paths:
               properties:
                 newPictureUrl:
                   type: string
+                  description: The new URL for the profile picture.
                   format: uri
+                  minLength: 10
+                  maxLength: 2048
                   pattern: "^https?://.*$"
       responses:
         '200':
@@ -149,6 +156,7 @@ paths:
             application/json:
               schema:
                 type: array
+                description: Array of users matching the search criteria.
                 minItems: 0
                 maxItems: 1000
                 items:
@@ -179,17 +187,18 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
 
   /conversations/{conversationId}:
+    parameters:
+      - in: path
+        name: conversationId
+        required: true
+        description: Unique ID of the conversation
+        schema:
+          type: integer
     get:
       summary: Get messages in a chat
       description: Retrieve messages for a specific chat.
       operationId: getConversation
       tags: [chat]
-      parameters:
-        - in: path
-          name: conversationId
-          required: true
-          schema:
-            type: integer
       responses:
         '200':
           description: Successful find of messages
@@ -197,6 +206,7 @@ paths:
             application/json:
               schema:
                 type: array
+                description: List of messages in the conversation.
                 minItems: 0
                 maxItems: 1000
                 items:
@@ -208,16 +218,18 @@ paths:
   # MESSAGING
   # --------------------
   /conversations/{conversationId}/messages:
+    parameters:
+      - in: path
+        name: conversationId
+        required: true
+        description: Unique ID of the conversation
+        schema:
+          type: integer
     post:
       summary: Send a message in a chat
+      description: Create and post a new message to the specified conversation.
       operationId: sendMessage
       tags: [message]
-      parameters:
-        - in: path
-          name: conversationId
-          required: true
-          schema:
-            type: integer
       requestBody:
         required: true
         content:
@@ -228,10 +240,12 @@ paths:
               properties:
                 content:
                   type: string
+                  description: The text content or image description.
                   minLength: 1
                   maxLength: 4096
                 content_type:
                   type: string
+                  description: The type of message being sent.
                   enum: [text, image]
       responses:
         '201':
@@ -244,21 +258,24 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
 
   /conversations/{conversationId}/messages/{messageId}:
+    parameters:
+      - in: path
+        name: conversationId
+        required: true
+        description: Unique ID of the conversation
+        schema:
+          type: integer
+      - in: path
+        name: messageId
+        required: true
+        description: Unique ID of the message
+        schema:
+          type: integer
     delete:
       summary: Delete a message
+      description: Remove a specific message from a conversation.
       operationId: deleteMessage
       tags: [message]
-      parameters:
-        - in: path
-          name: conversationId
-          required: true
-          schema:
-            type: integer
-        - in: path
-          name: messageId
-          required: true
-          schema:
-            type: integer
       responses:
         '204':
           description: Message deleted
@@ -266,21 +283,24 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
 
   /conversations/{conversationId}/messages/{messageId}/forward:
+    parameters:
+      - in: path
+        name: conversationId
+        required: true
+        description: Unique ID of the source conversation
+        schema:
+          type: integer
+      - in: path
+        name: messageId
+        required: true
+        description: Unique ID of the message to forward
+        schema:
+          type: integer
     post:
       summary: Forward a message
+      description: Forward an existing message to another conversation.
       operationId: forwardMessage
       tags: [message]
-      parameters:
-        - in: path
-          name: conversationId
-          required: true
-          schema:
-            type: integer
-        - in: path
-          name: messageId
-          required: true
-          schema:
-            type: integer
       requestBody:
         required: true
         content:
@@ -291,6 +311,7 @@ paths:
               properties:
                 destinationConversationId:
                   type: integer
+                  description: The ID of the conversation to forward the message to.
       responses:
         '201':
           description: Message forwarded
@@ -309,15 +330,18 @@ paths:
       - in: path
         name: conversationId
         required: true
+        description: Unique ID of the conversation
         schema:
           type: integer
       - in: path
         name: messageId
         required: true
+        description: Unique ID of the message
         schema:
           type: integer
     post:
       summary: React to message (Comment)
+      description: Add an emoji reaction to a specific message.
       operationId: commentMessage
       tags: [message]
       requestBody:
@@ -330,6 +354,10 @@ paths:
               properties:
                 emoji:
                   type: string
+                  description: The emoji character to react with.
+                  minLength: 1
+                  maxLength: 6
+                  pattern: '^.*$' # Generic pattern, specific regex for emoji is complex
                   example: "👍"
       responses:
         '200':
@@ -343,6 +371,7 @@ paths:
 
     delete:
       summary: Remove reaction (Uncomment)
+      description: Remove the user's reaction from the specified message.
       operationId: uncommentMessage
       tags: [message]
       responses:
@@ -357,9 +386,11 @@ paths:
   /groups:
     post:
       summary: Create a new group
+      description: Create a new group chat with initial members.
       operationId: createGroup
       tags: [group]
       requestBody:
+        required: true # Fixed: Added required flag
         content:
           application/json:
             schema:
@@ -368,8 +399,12 @@ paths:
               properties:
                 name:
                   type: string
+                  description: The name of the group.
+                  minLength: 1
+                  maxLength: 50
                 members:
                   type: array
+                  description: Array of user IDs to include in the group.
                   items:
                     type: integer
                   minItems: 1
@@ -385,16 +420,18 @@ paths:
           $ref: '#/components/responses/ValidationError'
 
   /groups/{groupId}/members:
+    parameters:
+      - in: path
+        name: groupId
+        required: true
+        description: Unique ID of the group
+        schema:
+          type: integer
     put:
       summary: Add user to group
+      description: Add a new member to an existing group.
       operationId: addToGroup
       tags: [group]
-      parameters:
-        - in: path
-          name: groupId
-          required: true
-          schema:
-            type: integer
       requestBody:
         required: true
         content:
@@ -405,6 +442,7 @@ paths:
               properties:
                 userId:
                   type: integer
+                  description: The ID of the user to add.
       responses:
         '200':
           description: User added
@@ -415,14 +453,9 @@ paths:
 
     delete:
       summary: Leave group
+      description: The authenticated user leaves the group.
       operationId: leaveGroup
       tags: [group]
-      parameters:
-        - in: path
-          name: groupId
-          required: true
-          schema:
-            type: integer
       responses:
         '204':
           description: Left group
@@ -430,16 +463,18 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
 
   /groups/{groupId}/name:
+    parameters:
+      - in: path
+        name: groupId
+        required: true
+        description: Unique ID of the group
+        schema:
+          type: integer
     put:
       summary: Set group name
+      description: Rename an existing group.
       operationId: setGroupName
       tags: [group]
-      parameters:
-        - in: path
-          name: groupId
-          required: true
-          schema:
-            type: integer
       requestBody:
         content:
           application/json:
@@ -448,6 +483,10 @@ paths:
               properties:
                 name:
                   type: string
+                  description: The new name for the group.
+                  minLength: 1
+                  maxLength: 50
+                  pattern: "^[a-zA-Z0-9 _-]+$"
       responses:
         '200':
           description: Updated
@@ -457,16 +496,18 @@ paths:
           $ref: '#/components/responses/NotFoundError'
 
   /groups/{groupId}/photo:
+    parameters:
+      - in: path
+        name: groupId
+        required: true
+        description: Unique ID of the group
+        schema:
+          type: integer
     put:
       summary: Set group photo
+      description: Update the photo URL for the group.
       operationId: setGroupPhoto
       tags: [group]
-      parameters:
-        - in: path
-          name: groupId
-          required: true
-          schema:
-            type: integer
       requestBody:
         content:
           application/json:
@@ -475,6 +516,11 @@ paths:
               properties:
                 photo:
                   type: string
+                  description: The URL of the new group photo.
+                  minLength: 10
+                  maxLength: 2048
+                  format: uri
+                  pattern: "^https?://.*$"
       responses:
         '200':
           description: Updated
@@ -504,9 +550,11 @@ components:
         application/json:
           schema:
             type: object
+            description: Error response schema
             properties:
               error:
                 type: string
+                description: Error message
                 example: Not found
     UnauthorizedError:
       description: Unauthorized or Forbidden
@@ -514,9 +562,11 @@ components:
         application/json:
           schema:
             type: object
+            description: Error response schema
             properties:
               error:
                 type: string
+                description: Error message
                 example: Unauthorized
     ValidationError:
       description: Invalid input data
@@ -524,14 +574,17 @@ components:
         application/json:
           schema:
             type: object
+            description: Error response schema
             properties:
               error:
                 type: string
+                description: Error message
                 example: Validation error
 
   schemas:
     User:
       title: User
+      description: Represents a user in the system.
       type: object
       required:
         - user_id
@@ -539,9 +592,11 @@ components:
       properties:
         user_id:
           type: integer
+          description: Unique identifier for the user.
           example: 2
         username:
           type: string
+          description: The user's display name.
           minLength: 3
           maxLength: 40
           pattern: "^[a-zA-Z0-9_]+$"
@@ -566,21 +621,32 @@ components:
       properties:
         chat_id:
           type: integer
+          description: Unique identifier for the chat.
           example: 5
         chat_type:
           type: string
+          description: The type of conversation.
           enum: [individual, group]
           example: group
         group_name:
           type: string
+          description: Name of the group if chat_type is group.
           nullable: true
+          minLength: 0
+          maxLength: 50
+          pattern: "^.*$"
           example: "BrucwWANG Gang"
         group_icon:
           type: string
+          description: URL to the group icon.
           format: uri
           nullable: true
+          minLength: 0
+          maxLength: 2048
+          pattern: "^https?://.*$"
         created_at:
           type: string
+          description: Timestamp when the chat was created.
           format: date-time
         last_message:
           $ref: '#/components/schemas/MessagePreview'
@@ -593,18 +659,27 @@ components:
             $ref: '#/components/schemas/User'
 
     MessagePreview:
+      title: Message Preview
+      description: A summary of the last message in a chat.
       type: object
       properties:
         content_preview:
           type: string
-          description: A short preview of the message or this '📷 Photo' for image
-          example: "📷 " #(for photo preview)
+          description: A short preview of the message or this '胴 Photo' for image
+          example: "胴 " #(for photo preview)
+          minLength: 0
           maxLength: 50
+          pattern: "^.*$"
         timestamp:
           type: string
+          description: Time the message was sent.
           format: date-time
         sender_username:
           type: string
+          description: Username of the sender.
+          minLength: 1
+          maxLength: 40
+          pattern: "^.*$"
           example: bruceWANG
 
     Message:
@@ -622,32 +697,50 @@ components:
       properties:
         message_id:
           type: integer
+          description: Unique identifier for the message.
           example: 500
         chat_id:
           type: integer
+          description: ID of the chat this message belongs to.
           example: 5
         sender:
           $ref: '#/components/schemas/User'
         content:
           type: string
+          description: The actual message content.
+          minLength: 1
+          maxLength: 4096
+          pattern: "^.*$"
           example: "Hello everyone!"
         content_type:
           type: string
+          description: Format of the content.
+          minLength: 1
+          maxLength: 20
+          pattern: "^[a-z]+$"
           enum: [text, image]
         timestamp:
           type: string
+          description: When the message was created.
           format: date-time
         status:
           type: string
+          description: Delivery status of the message.
+          minLength: 1
+          maxLength: 20
+          pattern: "^[a-z]+$"
           enum: [received, read]
         reactions:
           type: array
+          description: List of reactions to this message.
           minItems: 0
+          maxItems: 100
           items:
             $ref: '#/components/schemas/Reaction'
 
     Reaction:
       title: Message Reaction
+      description: An emoji reaction applied to a message.
       type: object
       required:
         - emoji
@@ -656,11 +749,13 @@ components:
       properties:
         reaction_id:
           type: integer
+          description: Unique identifier for the reaction.
         emoji:
           type: string
+          description: The emoji used for reaction.
           minLength: 1
-          maxLength: 1
+          maxLength: 6
           pattern: '^.*$'
-          example: "👍"
+          example: "総"
         user:
           $ref: '#/components/schemas/User'

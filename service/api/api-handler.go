@@ -9,6 +9,11 @@ func (rt *_router) Handler() http.Handler {
 	// Register routes
 	rt.router.GET("/", rt.getHelloWorld)
 	rt.router.GET("/context", rt.wrap(rt.getContextReply))
+	rt.router.POST("/session", rt.doLogin)
+
+	// Profile routes
+	rt.router.GET("/search/users", rt.getSearchUsers)
+	rt.router.GET("/chats", rt.getMyChats)
 
 	// Special routes
 	rt.router.GET("/liveness", rt.liveness)

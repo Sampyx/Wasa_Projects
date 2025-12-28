@@ -4,7 +4,7 @@ info:
   description: |-
     This document contains the API specifications of the WASAText project,
     supporting single and group chats accessible via PC.
-  version: "2.0.0"
+  version: "2.1.0"
 
 tags:
   - name: user
@@ -24,9 +24,6 @@ servers:
 security:
   - bearerAuth: []
 
-# --------------------
-# PATHS
-# --------------------
 paths:
   /login:
     post:
@@ -60,9 +57,6 @@ paths:
         '400':
           $ref: '#/components/responses/ValidationError'
 
-  # --------------------
-  # SETTINGS / PROFILE
-  # --------------------
   /settings/username:
     patch:
       summary: Update user profile
@@ -99,7 +93,7 @@ paths:
           $ref: '#/components/responses/NotFoundError'
 
   /settings/photo:
-    put:
+    patch:
       summary: Update user profile picture URL
       description: Update the profile picture URL of the logged-in user.
       operationId: setMyPhoto
@@ -130,9 +124,6 @@ paths:
         '403':
           $ref: '#/components/responses/UnauthorizedError'
 
-  # --------------------
-  # SEARCH
-  # --------------------
   /search/users:
     get:
       summary: Search for users
@@ -163,11 +154,10 @@ paths:
                   $ref: '#/components/schemas/User'
         '403':
           $ref: '#/components/responses/UnauthorizedError'
+        '400':
+          $ref: '#/components/responses/ValidationError'
 
-  # --------------------
-  # CONVERSATIONS (CHATS)
-  # --------------------
-  /conversations:
+  /chats:
     get:
       summary: Get all chat list
       description: Get the list of chats for the authenticated user (Reverse Chronological).
@@ -186,12 +176,12 @@ paths:
         '403':
           $ref: '#/components/responses/UnauthorizedError'
 
-  /conversations/{conversationId}:
+  /chats/{chatId}:
     parameters:
       - in: path
-        name: conversationId
+        name: chatId
         required: true
-        description: Unique ID of the conversation
+        description: Unique ID of the chat
         schema:
           type: integer
     get:
@@ -217,12 +207,12 @@ paths:
   # --------------------
   # MESSAGING
   # --------------------
-  /conversations/{conversationId}/messages:
+  /chats/{chatId}/messages:
     parameters:
       - in: path
-        name: conversationId
+        name: chatId
         required: true
-        description: Unique ID of the conversation
+        description: Unique ID of the chat
         schema:
           type: integer
     post:
@@ -257,12 +247,12 @@ paths:
         '403':
           $ref: '#/components/responses/UnauthorizedError'
 
-  /conversations/{conversationId}/messages/{messageId}:
+  /chat/{chatId}/messages/{messageId}:
     parameters:
       - in: path
-        name: conversationId
+        name: chatId
         required: true
-        description: Unique ID of the conversation
+        description: Unique ID of the chat
         schema:
           type: integer
       - in: path
@@ -282,12 +272,12 @@ paths:
         '403':
           $ref: '#/components/responses/UnauthorizedError'
 
-  /conversations/{conversationId}/messages/{messageId}/forward:
+  /chat/{chatId}/messages/{messageId}/forward:
     parameters:
       - in: path
-        name: conversationId
+        name: chatId
         required: true
-        description: Unique ID of the source conversation
+        description: Unique ID of the source chat
         schema:
           type: integer
       - in: path
@@ -322,15 +312,12 @@ paths:
         '403':
           $ref: '#/components/responses/UnauthorizedError'
 
-  # --------------------
-  # REACTIONS
-  # --------------------
-  /conversations/{conversationId}/messages/{messageId}/reactions:
+  /chat/{chatId}/messages/{messageId}/reactions:
     parameters:
       - in: path
-        name: conversationId
+        name: chatId
         required: true
-        description: Unique ID of the conversation
+        description: Unique ID of the chat
         schema:
           type: integer
       - in: path
@@ -380,9 +367,6 @@ paths:
         '403':
           $ref: '#/components/responses/UnauthorizedError'
 
-  # --------------------
-  # GROUPS
-  # --------------------
   /groups:
     post:
       summary: Create a new group
@@ -533,9 +517,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundError'
 
-# --------------------
-# COMPONENTS & SCHEMAS
-# --------------------
+
 components:
   securitySchemes:
     bearerAuth:
@@ -613,7 +595,7 @@ components:
     Chat:
       title: Chat
       type: object
-      description: A conversation, either individual or group.
+      description: A chat, either individual or group.
       required:
         - chat_id
         - chat_type
@@ -626,7 +608,7 @@ components:
         chat_type:
           type: string
           description: The type of conversation.
-          enum: [individual, group]
+          enum: [private, group]
           example: group
         group_name:
           type: string
@@ -648,8 +630,6 @@ components:
           type: string
           description: Timestamp when the chat was created.
           format: date-time
-        last_message:
-          $ref: '#/components/schemas/MessagePreview'
         members:
           type: array
           minItems: 1
@@ -658,6 +638,7 @@ components:
           items:
             $ref: '#/components/schemas/User'
 
+### dont know if this should stay here?
     MessagePreview:
       title: Message Preview
       description: A summary of the last message in a chat.
@@ -681,7 +662,7 @@ components:
           maxLength: 40
           pattern: "^.*$"
           example: bruceWANG
-
+### -------------------------
     Message:
       title: Message
       type: object
@@ -729,7 +710,7 @@ components:
           minLength: 1
           maxLength: 20
           pattern: "^[a-z]+$"
-          enum: [received, read]
+          enum: [sent, received, read]
         reactions:
           type: array
           description: List of reactions to this message.

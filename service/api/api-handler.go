@@ -14,6 +14,8 @@ func (rt *_router) Handler() http.Handler {
 	// Profile routes
 	rt.router.GET("/search/users", rt.getSearchUsers)
 	rt.router.GET("/chats", rt.getMyChats)
+	rt.router.PATCH("/settings/username", rt.setUsername)
+	rt.router.PATCH("/settings/profile-picture", rt.setProfilePicture)
 
 	// Special routes
 	rt.router.GET("/liveness", rt.liveness)

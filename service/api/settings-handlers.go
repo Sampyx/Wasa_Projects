@@ -7,11 +7,13 @@ import (
 	"regexp"
 	"strconv"
 )
+func (rt *_router) setProfilePicture(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 
+}
 func (rt *_router) setUsername(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 	w.Header().Set("content-type", "application/json")
 
-	id, err := strconv.Atoi(ps.ByName("user_id"))
+	id, err := strconv.Atoi(ps.ByName("User_Id"))
 	if err != nil {
 		http.Error(w, "Invalid user ID", http.StatusBadRequest)
 		return

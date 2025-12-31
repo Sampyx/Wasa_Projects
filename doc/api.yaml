@@ -38,6 +38,7 @@ paths:
           application/json:
             schema:
               type: object
+              description: User login request body
               required: [username]
               properties:
                 username:
@@ -69,6 +70,7 @@ paths:
           application/json:
             schema:
               type: object
+              description: Request body for updating username
               required:
                 - newUsername
               properties:
@@ -104,6 +106,7 @@ paths:
           application/json:
             schema:
               type: object
+              description: Request body for updating profile picture URL
               required:
                 - newPictureUrl
               properties:
@@ -135,11 +138,11 @@ paths:
           name: query
           required: true
           schema:
+            description: Part of the username to search for.
             type: string
             minLength: 1
             maxLength: 40
             pattern: "^[a-zA-Z0-9._]+$"
-          description: Part of the username to search for.
       responses:
         '200':
           description: List of matching users
@@ -184,6 +187,7 @@ paths:
         description: Unique ID of the chat
         schema:
           type: integer
+          description: The unique identifier for the chat.
     get:
       summary: Get messages in a chat
       description: Retrieve messages for a specific chat.
@@ -215,6 +219,7 @@ paths:
         description: Unique ID of the chat
         schema:
           type: integer
+          description: The unique identifier for the chat.
     post:
       summary: Send a message in a chat
       description: Create and post a new message to the specified conversation.
@@ -255,12 +260,14 @@ paths:
         description: Unique ID of the chat
         schema:
           type: integer
+          description: The unique identifier for the chat.
       - in: path
         name: messageId
         required: true
         description: Unique ID of the message
         schema:
           type: integer
+          description: The unique identifier for the message.
     delete:
       summary: Delete a message
       description: Remove a specific message from a conversation.
@@ -280,12 +287,14 @@ paths:
         description: Unique ID of the source chat
         schema:
           type: integer
+          description: The unique identifier for the chat.
       - in: path
         name: messageId
         required: true
         description: Unique ID of the message to forward
         schema:
           type: integer
+          description: The unique identifier for the message.
     post:
       summary: Forward a message
       description: Forward an existing message to another conversation.

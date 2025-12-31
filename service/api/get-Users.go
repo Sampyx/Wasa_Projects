@@ -20,6 +20,8 @@ func (rt *_router) getSearchUsers(w http.ResponseWriter, r *http.Request, ps htt
 	queryValues := r.URL.Query()
 	searchQuery := strings.ToLower(queryValues.Get("username"))
 	if len(searchQuery) < 1 {
+	searchQuery := strings.ToLower(queryValues.Get("query"))
+	if len(searchQuery) < 1 || len(searchQuery) > 40 {
 		// w.WriteHeader(http.StatusBadRequest)
 
 		http.Error(w, "username query parameter is required", http.StatusBadRequest)
@@ -31,6 +33,7 @@ func (rt *_router) getSearchUsers(w http.ResponseWriter, r *http.Request, ps htt
 			matchedUsers = append(matchedUsers, user)
 		}
 	}
-	w.Header().Set("content-type", "application/json")
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(matchedUsers)
 }

@@ -14,7 +14,14 @@ type User struct {
 type loginRequest struct {
 	Username string `json:"username"`
 }
-
+type registerRequest struct {
+	Username string `json:"username"`
+	Photo_url string `json:"photo_url"`
+}
+type loginResponse struct {
+    Token string  `json:"token"`
+    User  User `json:"user"`
+}
 
 var Users = []User{
 	{0, "Maria", "http://example.com/maria.jpg"},
@@ -32,23 +39,25 @@ func (rt *_router) doLogin(w http.ResponseWriter, r *http.Request, ps httprouter
 	}
 	matched, _ := regexp.MatchString(`^[a-zA-Z0-9._]+$`, loginReq.Username)
 	if !matched || len(loginReq.Username) < 3 || len(loginReq.Username) > 40 {
-		http.Error(w, `{"error": "Invalid username format"}`, http.StatusBadRequest)
+		http.Error(w, http.StatusBadRequest, `{"error": "Invalid username format"}`)
 		return
 	}
 
-	var matchedUser *User
 	for _, user := range Users {
 		if user.Username == loginReq.Username { //strings.EqualFold(u.Username, req.Username)
-			matchedUser = &user
-			break
+			resp:= loginResponse{
+				Token: strconv.Itoa(user.User_Id),
+				User: user
+		}
+		w.Header().Set("content-type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(resp)
+			return
 		}
 	}
-
+	writeError(w, http.StatusUnauthorized, "User not found")
 	if matchedUser == nil {
-		http.Error(w, "User not found", http.StatusNotFound)
-		return
-	}
+	// If no existing user is found, create a new one
 
-	w.Header().Set("content-type", "application/json")
-	json.NewEncoder(w).Encode(matchedUser)
+	
 }

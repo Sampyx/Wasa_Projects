@@ -1,0 +1,79 @@
+package api
+
+import (
+	"encoding/json"
+	"github.com/julienschmidt/httprouter"
+	"net/http"
+	"regexp"
+	"strconv"
+)
+
+type setUsernameRequest struct {
+	Username string `json:"username"`
+}
+
+type setPictureRequest struct {
+	Photo_url string `json:"photo_url"`
+}
+
+func (rt *_router) setProfilePicture(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
+
+	//if !checkAuth(w, r) {
+    //    return
+    //}
+	
+	me , ok := currentUser(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	
+	var picReq setPictureRequest
+	if err := json.NewDecoder(r.Body).Decode(&picReq); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+	if len(picReq.Photo_url) < 10 || len(picReq.Photo_url) > 2048 {
+		http.Error(w, `{"error": "Invalid photo URL length"}`, http.StatusBadRequest)
+		return
+	}
+	
+	for i := range Users {
+		if Users[i].User_Id == me.User_Id {
+			Users[i].Photo_url = picReq.Photo_url
+			json.NewEncoder(w).Encode(Users[i])
+			return
+		}
+	}
+	http.Error(w, "User not found", http.StatusNotFound)
+}
+func (rt *_router) setUsername(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
+	w.Header().Set("content-type", "application/json")
+
+	me, ok := currentUser(r)
+	if !ok {
+		http.Error(w, "Invalid user ID", http.StatusBadRequest)
+		return
+	}
+	var newUsername setUsernameRequest
+	if err := json.NewDecoder(r.Body).Decode(&newUsername); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	matched, _ := regexp.MatchString(`^[a-zA-Z0-9._]+$`, newUsername.Username)
+    if !matched || len(newUsername.Username) < 3 || len(newUsername.Username) > 40 {
+        http.Error(w, `{"error": "Invalid username format"}`,http.StatusBadRequest)
+        return
+    }
+
+	for i := range Users {
+        if Users[i].User_Id == me.User_Id {
+            Users[i].Username = newUsername.Username
+            json.NewEncoder(w).Encode(Users[i])
+            return
+        }
+    }
+	http.Error(w, "User not found", http.StatusNotFound)
+	
+}

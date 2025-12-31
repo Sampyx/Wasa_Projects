@@ -28,9 +28,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"git.sapienzaapps.it/fantasticcoffee/fantastic-coffee-decaffeinated/service/api"
-	"git.sapienzaapps.it/fantasticcoffee/fantastic-coffee-decaffeinated/service/database"
-	"git.sapienzaapps.it/fantasticcoffee/fantastic-coffee-decaffeinated/service/globaltime"
+	"github.com/Sampyx/Wasa_Projects/service/api"
+	"github.com/Sampyx/Wasa_Projects/service/database"
+	"github.com/Sampyx/Wasa_Projects/service/globaltime"
 	"github.com/ardanlabs/conf"
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/sirupsen/logrus"
@@ -173,8 +173,11 @@ func run() error {
 
 		// Log the status of this shutdown.
 		switch {
-		case sig == syscall.SIGSTOP:
-			return errors.New("integrity issue caused shutdown")
+			//FOR WINDOWS COMPATIBILITY
+		case sig == syscall.SIGINT:
+			//	FOR LINUX/MACOS COMPATIBILITY
+		//case sig == syscall.SIGSTOP:
+		return errors.New("integrity issue caused shutdown")
 		case err != nil:
 			return fmt.Errorf("could not stop server gracefully: %w", err)
 		}

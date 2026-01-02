@@ -24,10 +24,10 @@ type loginResponse struct {
 }
 
 var Users = []User{
-	{0, "Maria", "http://example.com/maria.jpg"},
-	{1, "Mario", "http://example.com/mario.jpg"},
-	{2, "Markus", "http://example.com/mark.jpg"},
-	{3, "Luigi", "http://example.com/luigi.jpg"},
+ 	{User_Id: 0, Username: "Maria", Photo_url: "http://example.com/maria.jpg"},
+    {User_Id: 1, Username: "Mario", Photo_url: "http://example.com/mario.jpg"},
+    {User_Id: 2, Username: "Markus", Photo_url: "http://example.com/mark.jpg"},
+    {User_Id: 3, Username: "Luigi", Photo_url: "http://example.com/luigi.jpg"},
 }
 
 func (rt *_router) doLogin(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
@@ -47,7 +47,7 @@ func (rt *_router) doLogin(w http.ResponseWriter, r *http.Request, ps httprouter
 		if user.Username == loginReq.Username { //strings.EqualFold(u.Username, req.Username)
 			resp:= loginResponse{
 				Token: strconv.Itoa(user.User_Id),
-				User: user
+				User: user,
 		}
 		w.Header().Set("content-type", "application/json")
 		w.WriteHeader(http.StatusOK)
@@ -56,7 +56,7 @@ func (rt *_router) doLogin(w http.ResponseWriter, r *http.Request, ps httprouter
 		}
 	}
 	writeError(w, http.StatusUnauthorized, "User not found")
-	if matchedUser == nil {
+	if matchedUser == nil {}
 	// If no existing user is found, create a new one
 
 	

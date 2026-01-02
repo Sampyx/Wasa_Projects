@@ -4,6 +4,9 @@ import (
 	
 	"net/http"
 	"encoding/json"
+	"strconv"
+	"strings"
+
 )
 
 func checkAuth(w http.ResponseWriter, r *http.Request) bool {
@@ -15,11 +18,11 @@ func checkAuth(w http.ResponseWriter, r *http.Request) bool {
     idStr := strings.TrimSpace(strings.TrimPrefix(auth, "Bearer"))
     userID, err := strconv.Atoi(idStr)
     if err != nil {
-        writeError(w, http.StatusUnauthorized, "Invalid token")
+		http.Error(w, "Invalid token format", http.StatusUnauthorized)
         return false
     }
     if _, ok := getUserByID(userID); !ok {
-        writeError(w, http.StatusForbidden, "Unknown user")
+		http.Error(w, "Unknown user", http.StatusForbidden)
         return false
     }
     return true

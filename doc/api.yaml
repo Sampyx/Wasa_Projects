@@ -231,6 +231,7 @@ paths:
           application/json:
             schema:
               type: object
+              description: Request body for sending a message
               required: [content, content_type]
               properties:
                 content:
@@ -328,6 +329,7 @@ paths:
         required: true
         description: Unique ID of the chat
         schema:
+          description: The unique identifier for the chat.
           type: integer
       - in: path
         name: messageId
@@ -335,6 +337,7 @@ paths:
         description: Unique ID of the message
         schema:
           type: integer
+          description: The unique identifier for the message.
     post:
       summary: React to message (Comment)
       description: Add an emoji reaction to a specific message.
@@ -346,6 +349,7 @@ paths:
           application/json:
             schema:
               type: object
+              description: Comment reaction request body
               required: [emoji]
               properties:
                 emoji:
@@ -353,7 +357,7 @@ paths:
                   description: The emoji character to react with.
                   minLength: 1
                   maxLength: 6
-                  pattern: '^.*$' # Generic pattern, specific regex for emoji is complex
+                  pattern: '^.*$' 
                   example: "👍"
       responses:
         '200':
@@ -364,12 +368,19 @@ paths:
                 $ref: '#/components/schemas/Reaction'
         '403':
           $ref: '#/components/responses/UnauthorizedError'
-
     delete:
       summary: Remove reaction (Uncomment)
       description: Remove the user's reaction from the specified message.
       operationId: uncommentMessage
       tags: [message]
+      parameters:
+        - in : query
+          name: reactionId
+          required: true
+          description: Unique ID of the reaction to remove
+          schema:
+            type: integer
+            description: The unique identifier for the reaction.
       responses:
         '204':
           description: Reaction removed
@@ -383,12 +394,13 @@ paths:
       operationId: createGroup
       tags: [group]
       requestBody:
-        required: true # Fixed: Added required flag
+        required: true 
         content:
           application/json:
             schema:
               type: object
               required: [name, members]
+              description: Request body for creating a group
               properties:
                 name:
                   type: string
@@ -432,6 +444,7 @@ paths:
             schema:
               type: object
               required: [userId]
+              description: Request body for adding a user to a group
               properties:
                 userId:
                   type: integer
@@ -443,12 +456,18 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '404':
           $ref: '#/components/responses/NotFoundError'
-
     delete:
       summary: Leave group
       description: The authenticated user leaves the group.
       operationId: leaveGroup
       tags: [group]
+      parameters:
+        - in: query
+          name: userId
+          required: true
+          description: The ID of the user leaving the group.
+          schema:
+            type: integer
       responses:
         '204':
           description: Left group

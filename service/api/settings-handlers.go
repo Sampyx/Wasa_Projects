@@ -2,10 +2,10 @@ package api
 
 import (
 	"encoding/json"
-	"github.com/julienschmidt/httprouter"
 	"net/http"
 	"regexp"
-	"strconv"
+
+	"github.com/julienschmidt/httprouter"
 )
 
 type setUsernameRequest struct {
@@ -18,16 +18,16 @@ type setPictureRequest struct {
 
 func (rt *_router) setProfilePicture(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 
-	//if !checkAuth(w, r) {
-    //    return
-    //}
-	
-	me , ok := currentUser(r)
+	if !checkAuth(w, r) {
+		return
+	}
+
+	me, ok := currentUser(r)
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	
+
 	var picReq setPictureRequest
 	if err := json.NewDecoder(r.Body).Decode(&picReq); err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
@@ -37,7 +37,7 @@ func (rt *_router) setProfilePicture(w http.ResponseWriter, r *http.Request, ps 
 		http.Error(w, `{"error": "Invalid photo URL length"}`, http.StatusBadRequest)
 		return
 	}
-	
+
 	for i := range Users {
 		if Users[i].User_Id == me.User_Id {
 			Users[i].Photo_url = picReq.Photo_url
@@ -48,7 +48,9 @@ func (rt *_router) setProfilePicture(w http.ResponseWriter, r *http.Request, ps 
 	http.Error(w, "User not found", http.StatusNotFound)
 }
 func (rt *_router) setUsername(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
-	w.Header().Set("content-type", "application/json")
+	if !checkAuth(w, r) {
+		return
+	}
 
 	me, ok := currentUser(r)
 	if !ok {
@@ -62,18 +64,24 @@ func (rt *_router) setUsername(w http.ResponseWriter, r *http.Request, ps httpro
 	}
 
 	matched, _ := regexp.MatchString(`^[a-zA-Z0-9._]+$`, newUsername.Username)
-    if !matched || len(newUsername.Username) < 3 || len(newUsername.Username) > 40 {
-        http.Error(w, `{"error": "Invalid username format"}`,http.StatusBadRequest)
-        return
-    }
+	for _, u := range Users {
+		if u.Username == newUsername.Username {
+			http.Error(w, `{"error": "Username already taken"}`, http.StatusConflict)
+			return
+		}
+	}
+	if !matched || len(newUsername.Username) < 3 || len(newUsername.Username) > 40 {
+		http.Error(w, `{"error": "Invalid username format"}`, http.StatusBadRequest)
+		return
+	}
 
 	for i := range Users {
-        if Users[i].User_Id == me.User_Id {
-            Users[i].Username = newUsername.Username
-            json.NewEncoder(w).Encode(Users[i])
-            return
-        }
-    }
+		if Users[i].User_Id == me.User_Id {
+			Users[i].Username = newUsername.Username
+			json.NewEncoder(w).Encode(Users[i])
+			return
+		}
+	}
 	http.Error(w, "User not found", http.StatusNotFound)
-	
+
 }

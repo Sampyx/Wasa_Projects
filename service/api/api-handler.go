@@ -16,6 +16,20 @@ func (rt *_router) Handler() http.Handler {
 	rt.router.GET("/chats", rt.getMyChats)
 	rt.router.PATCH("/settings/username", rt.setUsername)
 	rt.router.PATCH("/settings/photo", rt.setProfilePicture)
+	// Chat routes
+	rt.router.GET("/chats", rt.getMyChats)
+	rt.router.GET("/chats/:chatId", rt.getChatMessages)
+	rt.router.POST("/chats/:chatId/messages", rt.sendMessage)
+	rt.router.DELETE("/chat/:chatId/messages/:messageId", rt.deleteMessage)
+	rt.router.POST("/chat/:chatId/messages/:messageId/forward", rt.forwardMessage)
+	rt.router.DELETE("/chats/:chatId/messages/:messageId/reactions/:reactionId", rt.uncommentMessage)
+	rt.router.POST("/chats/:chatId/messages/:messageId/reactions", rt.commentMessage)
+	// Group routes
+	rt.router.POST("/groups", rt.createGroup)
+	rt.router.PUT("/groups/:groupId/members", rt.addToGroup)
+	rt.router.DELETE("/groups/:groupId/members", rt.leaveGroup)
+	rt.router.PUT("/groups/:groupId/name", rt.setGroupName)
+	rt.router.PUT("/groups/:groupId/photo", rt.setGroupPhoto)
 
 	// Special routes
 	rt.router.GET("/liveness", rt.liveness)

@@ -178,6 +178,34 @@ paths:
                   $ref: '#/components/schemas/Chat'
         '403':
           $ref: '#/components/responses/UnauthorizedError'
+    post:
+      summary: Start a new chat
+      description: Create a new private chat with another user.
+      operationId: startNewChat
+      tags: [chat]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Request body for starting a new chat
+              required: [userId]
+              properties:
+                userId:
+                  type: integer
+                  description: The ID of the user to start a chat with.
+      responses:
+        '201':
+          description: Chat created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chat'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/UnauthorizedError'
 
   /chats/{chatId}:
     parameters:
@@ -386,6 +414,32 @@ paths:
           description: Reaction removed
         '403':
           $ref: '#/components/responses/UnauthorizedError'
+  /chat/{chatId}/messages/{messageId}/read:
+    parameters:
+      - in: path
+        name: chatId
+        required: true
+        description: Unique ID of the chat
+        schema:
+          type: integer
+          description: The unique identifier for the chat.
+      - in: path
+        name: messageId
+        required: true
+        description: Unique ID of the message
+        schema:
+          type: integer
+          description: The unique identifier for the message.
+    post:
+      summary: Mark message as read
+      description: Mark a specific message as read by the authenticated user.
+      operationId: messageRead 
+      tags: [message]
+      responses:
+        '200':
+          description: Message marked as read
+        '403':
+          $ref: '#/components/responses/UnauthorizedError'
 
   /groups:
     post:
@@ -432,6 +486,7 @@ paths:
         description: Unique ID of the group
         schema:
           type: integer
+          description: The unique identifier for the group.
     put:
       summary: Add user to group
       description: Add a new member to an existing group.
@@ -468,6 +523,7 @@ paths:
           description: The ID of the user leaving the group.
           schema:
             type: integer
+            description: The unique identifier for the user.
       responses:
         '204':
           description: Left group
@@ -481,6 +537,7 @@ paths:
         required: true
         description: Unique ID of the group
         schema:
+          description: The unique identifier for the group.
           type: integer
     put:
       summary: Set group name
@@ -492,6 +549,7 @@ paths:
           application/json:
             schema:
               type: object
+              description: Request body for updating group name
               properties:
                 name:
                   type: string
@@ -514,6 +572,7 @@ paths:
         required: true
         description: Unique ID of the group
         schema:
+          description: The unique identifier for the group.
           type: integer
     put:
       summary: Set group photo
@@ -525,6 +584,7 @@ paths:
           application/json:
             schema:
               type: object
+              description: Request body for updating group photo
               properties:
                 photo:
                   type: string

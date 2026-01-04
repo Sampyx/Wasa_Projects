@@ -10,7 +10,7 @@ import (
 )
 
 type User struct {
-	User_Id   int    `json:"User_Id"`
+	User_Id   int64  `json:"User_Id"`
 	Username  string `json:"Username"`
 	Photo_url string `json:"Photo_url"`
 }
@@ -48,7 +48,7 @@ func (rt *_router) doLogin(w http.ResponseWriter, r *http.Request, ps httprouter
 	for _, user := range Users {
 		if user.Username == loginReq.Username { //strings.EqualFold(u.Username, req.Username)
 			resp := loginResponse{
-				Token: strconv.Itoa(user.User_Id),
+				Token: strconv.Itoa(int(user.User_Id)),
 				User:  user,
 			}
 			if loginReq.Photo_url != "" {
@@ -67,13 +67,13 @@ func (rt *_router) doLogin(w http.ResponseWriter, r *http.Request, ps httprouter
 		loginReq.Photo_url = "http://example.com/default.jpg"
 	}
 	newUser := User{
-		User_Id:   len(Users),
+		User_Id:   int64(len(Users)),
 		Username:  loginReq.Username,
 		Photo_url: loginReq.Photo_url,
 	}
 	Users = append(Users, newUser)
 	resp := loginResponse{
-		Token: strconv.Itoa(newUser.User_Id),
+		Token: strconv.Itoa(int(newUser.User_Id)),
 		User:  newUser,
 	}
 	w.Header().Set("content-type", "application/json")

@@ -18,7 +18,7 @@ func checkAuth(w http.ResponseWriter, r *http.Request) bool {
 		http.Error(w, "Invalid token format", http.StatusUnauthorized)
 		return false
 	}
-	if _, ok := getUserByID(userID); !ok {
+	if _, ok := getUserByID(int64(userID)); !ok {
 		http.Error(w, "Unknown user", http.StatusForbidden)
 		return false
 	}
@@ -35,10 +35,10 @@ func currentUser(r *http.Request) (User, bool) {
 	if err != nil {
 		return User{}, false
 	}
-	return getUserByID(userID)
+	return getUserByID(int64(userID))
 }
 
-func getUserByID(id int) (User, bool) {
+func getUserByID(id int64) (User, bool) {
 	for _, u := range Users {
 		if u.User_Id == id {
 			return u, true

@@ -13,17 +13,19 @@ func (rt *_router) Handler() http.Handler {
 
 	// Profile routes
 	rt.router.GET("/search/users", rt.getSearchUsers)
-	rt.router.GET("/chats", rt.getMyChats)
+
 	rt.router.PATCH("/settings/username", rt.setUsername)
 	rt.router.PATCH("/settings/photo", rt.setProfilePicture)
 	// Chat routes
-	rt.router.GET("/chats", rt.getMyChats)
+	rt.router.GET("/chats", rt.getMyConversations)
 	rt.router.GET("/chats/:chatId", rt.getChatMessages)
 	rt.router.POST("/chats/:chatId/messages", rt.sendMessage)
 	rt.router.DELETE("/chat/:chatId/messages/:messageId", rt.deleteMessage)
 	rt.router.POST("/chat/:chatId/messages/:messageId/forward", rt.forwardMessage)
 	rt.router.DELETE("/chats/:chatId/messages/:messageId/reactions/:reactionId", rt.uncommentMessage)
 	rt.router.POST("/chats/:chatId/messages/:messageId/reactions", rt.commentMessage)
+	rt.router.POST("/chats", rt.startNewChat)
+	rt.router.POST("/chats/:chatId/messages/:messageId/read", rt.messageRead)
 	// Group routes
 	rt.router.POST("/groups", rt.createGroup)
 	rt.router.PUT("/groups/:groupId/members", rt.addToGroup)

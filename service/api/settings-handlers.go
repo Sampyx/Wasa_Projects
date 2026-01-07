@@ -16,7 +16,7 @@ type setPictureRequest struct {
 	Photo_url string `json:"photo_url"`
 }
 
-func (rt *_router) setProfilePicture(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
+func (rt *_router) setMyPhoto(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 
 	if !checkAuth(w, r) {
 		return
@@ -47,7 +47,7 @@ func (rt *_router) setProfilePicture(w http.ResponseWriter, r *http.Request, ps 
 	}
 	http.Error(w, "User not found", http.StatusNotFound)
 }
-func (rt *_router) setUsername(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
+func (rt *_router) setMyUsername(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 	if !checkAuth(w, r) {
 		return
 	}

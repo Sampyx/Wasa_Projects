@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -103,7 +104,7 @@ func (rt *_router) getMyConversations(w http.ResponseWriter, r *http.Request, ps
 	json.NewEncoder(w).Encode(ChatsForUser)
 }
 
-func (rt *_router) getChatMessages(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
+func (rt *_router) getConversation(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 	if !checkAuth(w, r) {
 		return
 	}
@@ -389,4 +390,30 @@ func (rt *_router) messageRead(w http.ResponseWriter, r *http.Request, ps httpro
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]string{"status": "message marked as read"})
 
+}
+
+func (rt *_router) searchUsers(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
+
+	// authentication check can be added here the 403 error
+	if !checkAuth(w, r) {
+		return
+	}
+
+	queryValues := r.URL.Query()
+	searchQuery := strings.ToLower(queryValues.Get("query"))
+	if len(searchQuery) < 1 || len(searchQuery) > 40 {
+		// w.WriteHeader(http.StatusBadRequest)
+
+		http.Error(w, "username query parameter is required", http.StatusBadRequest)
+		return
+	}
+	var matchedUsers []User
+	for _, user := range Users {
+		if strings.HasPrefix(strings.ToLower(user.Username), searchQuery) {
+			matchedUsers = append(matchedUsers, user)
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(matchedUsers)
 }

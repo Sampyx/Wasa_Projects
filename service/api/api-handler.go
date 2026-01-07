@@ -12,13 +12,13 @@ func (rt *_router) Handler() http.Handler {
 	rt.router.POST("/login", rt.doLogin)
 
 	// Profile routes
-	rt.router.GET("/search/users", rt.getSearchUsers)
+	rt.router.GET("/search/users", rt.searchUsers)
 
-	rt.router.PATCH("/settings/username", rt.setUsername)
-	rt.router.PATCH("/settings/photo", rt.setProfilePicture)
+	rt.router.PATCH("/settings/username", rt.setMyUsername)
+	rt.router.PATCH("/settings/photo", rt.setMyPhoto)
 	// Chat routes
 	rt.router.GET("/chats", rt.getMyConversations)
-	rt.router.GET("/chats/:chatId", rt.getChatMessages)
+	rt.router.GET("/chats/:chatId", rt.getConversation)
 	rt.router.POST("/chats/:chatId/messages", rt.sendMessage)
 	rt.router.DELETE("/chat/:chatId/messages/:messageId", rt.deleteMessage)
 	rt.router.POST("/chat/:chatId/messages/:messageId/forward", rt.forwardMessage)

@@ -46,7 +46,7 @@ func (rt *_router) doLogin(w http.ResponseWriter, r *http.Request, ps httprouter
 	}
 
 	for _, user := range Users {
-		if user.Username == loginReq.Username { //strings.EqualFold(u.Username, req.Username)
+		if user.Username == loginReq.Username { // strings.EqualFold(u.Username, req.Username)
 			resp := loginResponse{
 				Token: strconv.Itoa(int(user.User_Id)),
 				User:  user,
@@ -58,9 +58,8 @@ func (rt *_router) doLogin(w http.ResponseWriter, r *http.Request, ps httprouter
 
 			w.Header().Set("content-type", "application/json")
 			w.WriteHeader(http.StatusOK)
-			err := json.NewEncoder(w).Encode(resp)
-			if err != nil {
-				return
+			if err := json.NewEncoder(w).Encode(resp); err != nil {
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			}
 			return
 		}
@@ -81,9 +80,8 @@ func (rt *_router) doLogin(w http.ResponseWriter, r *http.Request, ps httprouter
 	}
 	w.Header().Set("content-type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	err := json.NewEncoder(w).Encode(resp)
-	if err != nil {
-		return
+	if err := json.NewEncoder(w).Encode(resp); err != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 	}
 
 }

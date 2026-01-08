@@ -41,7 +41,9 @@ func (rt *_router) setMyPhoto(w http.ResponseWriter, r *http.Request, ps httprou
 	for i := range Users {
 		if Users[i].User_Id == me.User_Id {
 			Users[i].Photo_url = picReq.Photo_url
-			json.NewEncoder(w).Encode(Users[i])
+			if err := json.NewEncoder(w).Encode(Users[i]); err != nil {
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			}
 			return
 		}
 	}
@@ -78,7 +80,9 @@ func (rt *_router) setMyUsername(w http.ResponseWriter, r *http.Request, ps http
 	for i := range Users {
 		if Users[i].User_Id == me.User_Id {
 			Users[i].Username = newUsername.Username
-			json.NewEncoder(w).Encode(Users[i])
+			if err := json.NewEncoder(w).Encode(Users[i]); err != nil {
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			}
 			return
 		}
 	}

@@ -37,7 +37,9 @@ func (rt *_router) createGroup(w http.ResponseWriter, r *http.Request, ps httpro
 	// Implementation for creating a group goes here
 	w.Header().Set("content-type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(newGroup)
+	if encErr := json.NewEncoder(w).Encode(newGroup); encErr != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+	}
 }
 func (rt *_router) addToGroup(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 	if !checkAuth(w, r) {
@@ -52,7 +54,7 @@ func (rt *_router) addToGroup(w http.ResponseWriter, r *http.Request, ps httprou
 	}
 
 	var reqAddMember struct {
-		user_id int64 `json:"user_id"`
+		user_id int64 // `json:"user_id"`
 	}
 	erre := json.NewDecoder(r.Body).Decode(&reqAddMember)
 	if erre != nil {
@@ -71,7 +73,9 @@ func (rt *_router) addToGroup(w http.ResponseWriter, r *http.Request, ps httprou
 			chats[groupId].Members = append(chats[groupId].Members, reqAddMember.user_id)
 			w.Header().Set("content-type", "application/json")
 			w.WriteHeader(http.StatusOK)
-			json.NewEncoder(w).Encode(map[string]string{"status": "member added"})
+			if encErr := json.NewEncoder(w).Encode(map[string]string{"status": "member added"}); encErr != nil {
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			}
 			return
 		}
 	}
@@ -110,7 +114,9 @@ func (rt *_router) leaveGroup(w http.ResponseWriter, r *http.Request, ps httprou
 			chats[groupId].Members = updatedMembers
 			w.Header().Set("content-type", "application/json")
 			w.WriteHeader(http.StatusOK)
-			json.NewEncoder(w).Encode(map[string]string{"status": "left group"})
+			if encErr := json.NewEncoder(w).Encode(map[string]string{"status": "left group"}); encErr != nil {
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			}
 			return
 		}
 	}
@@ -134,15 +140,20 @@ func (rt *_router) setGroupPhoto(w http.ResponseWriter, r *http.Request, ps http
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	queryValues := r.URL.Query()
-	groupId, err := strconv.Atoi(queryValues.Get("chat_id"))
+	groupId, err := strconv.Atoi(r.URL.Query().Get("chat_id"))
+	if err != nil {
+		http.Error(w, "Invalid group ID", http.StatusBadRequest)
+		return
+	}
 	for _, member := range chats[groupId].Members {
 		if member == user.User_Id {
 			// User is a member of the group, proceed to set group photo
 			chats[groupId].Group_Icon = reqSetGroupPhoto.Group_Icon
 			w.Header().Set("content-type", "application/json")
 			w.WriteHeader(http.StatusOK)
-			json.NewEncoder(w).Encode(chats[groupId])
+			if encErr := json.NewEncoder(w).Encode(chats[groupId]); encErr != nil {
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			}
 			return
 		}
 	}
@@ -166,15 +177,23 @@ func (rt *_router) setGroupName(w http.ResponseWriter, r *http.Request, ps httpr
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
+
+	// database implementation
 	queryValues := r.URL.Query()
 	groupId, err := strconv.Atoi(queryValues.Get("chat_id"))
+	if err != nil {
+		http.Error(w, "Invalid group ID", http.StatusBadRequest)
+		return
+	}
 	for _, member := range chats[groupId].Members {
 		if member == user.User_Id {
 			// User is a member of the group, proceed to set group photo
 			chats[groupId].Chat_Name = reqSetGroupName.Group_Name
 			w.Header().Set("content-type", "application/json")
 			w.WriteHeader(http.StatusOK)
-			json.NewEncoder(w).Encode(chats[groupId])
+			if encErr := json.NewEncoder(w).Encode(chats[groupId]); encErr != nil {
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			}
 			return
 		}
 	}

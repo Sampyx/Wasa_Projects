@@ -38,9 +38,9 @@ type Chat struct {
 type Chats []Chat
 
 var chatMessage = []Message{
-	Message{Message_Id: 101, Chat_Id: 1, Sender: "alice", Content: "Hello, Bob!", Content_Type: "text", Sent_At: "2023-10-01T10:05:00Z", Status: "sent", Reactions: []Reaction{{Username: "alice", Emoji: "👍"}, {Username: "alice", Emoji: "❤️"}}},
-	Message{Message_Id: 102, Chat_Id: 1, Sender: "bob", Content: "Hi, Alice! How are you?", Content_Type: "text", Sent_At: "2023-10-01T10:06:00Z", Status: "delivered", Reactions: []Reaction{{Username: "bob", Emoji: "😊"}}},
-	Message{Message_Id: 201, Chat_Id: 2, Sender: "charlie", Content: "Hey everyone, welcome to the group!", Content_Type: "text", Sent_At: "2023-11-15T15:35:00Z", Status: "sent", Reactions: []Reaction{{Username: "charlie", Emoji: "🎉"}}}}
+	{Message_Id: 101, Chat_Id: 1, Sender: "alice", Content: "Hello, Bob!", Content_Type: "text", Sent_At: "2023-10-01T10:05:00Z", Status: "sent", Reactions: []Reaction{{Username: "alice", Emoji: "👍"}, {Username: "alice", Emoji: "❤️"}}},
+	{Message_Id: 102, Chat_Id: 1, Sender: "bob", Content: "Hi, Alice! How are you?", Content_Type: "text", Sent_At: "2023-10-01T10:06:00Z", Status: "delivered", Reactions: []Reaction{{Username: "bob", Emoji: "😊"}}},
+	{Message_Id: 201, Chat_Id: 2, Sender: "charlie", Content: "Hey everyone, welcome to the group!", Content_Type: "text", Sent_At: "2023-11-15T15:35:00Z", Status: "sent", Reactions: []Reaction{{Username: "charlie", Emoji: "🎉"}}}}
 
 var chats = Chats{
 	Chat{Chat_Id: 1, Chat_Type: "private", Chat_Name: "alice", Group_Icon: "", Created_At: "2023-10-01T10:00:00Z", Members: []int64{1, 2}, Messages: []Message{chatMessage[0], chatMessage[1]}},

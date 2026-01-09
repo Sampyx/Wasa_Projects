@@ -24,6 +24,51 @@ servers:
 security:
   - bearerAuth: []
 
+components:
+  
+  responses:
+    NotFoundError:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            type: object
+            description: Error response schema
+            properties:
+              error:
+                type: string
+                description: Error message
+                example: Not found
+    UnauthorizedError:
+      description: Unauthorized or Forbidden
+      content:
+        application/json:
+          schema:
+            type: object
+            description: Error response schema
+            properties:
+              error:
+                type: string
+                description: Error message
+                example: Unauthorized
+    ValidationError:
+      description: Invalid input data
+      content:
+        application/json:
+          schema:
+            type: object
+            description: Error response schema
+            properties:
+              error:
+                type: string
+                description: Error message
+                example: Validation error
+    securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Use your User ID as the token
+
 paths:
   /login:
     post:
@@ -34,6 +79,7 @@ paths:
       security: [] # No auth required here
       requestBody:
         required: true
+        description: User login request body
         content:
           application/json:
             schema:
@@ -62,7 +108,7 @@ paths:
     patch:
       summary: Update user profile
       description: Update the profile username of the logged-in user.
-      operationId: setMyUsername
+      operationId: setMyUserName
       tags: [user]
       requestBody:
         required: true
@@ -72,7 +118,7 @@ paths:
               type: object
               description: Request body for updating username
               required:
-                - newUsername
+                - newUserName
               properties:
                 newUsername:
                   type: string
@@ -174,6 +220,8 @@ paths:
               schema:
                 type: array
                 description: List of chats
+                minItems: 0
+                maxItems: 1000
                 items:
                   $ref: '#/components/schemas/Chat'
         '403':
@@ -279,7 +327,7 @@ paths:
         '403':
           $ref: '#/components/responses/UnauthorizedError'
 
-  /chat/{chatId}/messages/{messageId}:
+  /chats/{chatId}/messages/{messageId}:
     parameters:
       - in: path
         name: chatId
@@ -306,7 +354,7 @@ paths:
         '403':
           $ref: '#/components/responses/UnauthorizedError'
 
-  /chat/{chatId}/messages/{messageId}/forward:
+  /chats/{chatId}/messages/{messageId}/forward:
     parameters:
       - in: path
         name: chatId
@@ -348,7 +396,7 @@ paths:
         '403':
           $ref: '#/components/responses/UnauthorizedError'
 
-  /chat/{chatId}/messages/{messageId}/reactions:
+  /chats/{chatId}/messages/{messageId}/reactions:
     parameters:
       - in: path
         name: chatId
@@ -412,7 +460,8 @@ paths:
           description: Reaction removed
         '403':
           $ref: '#/components/responses/UnauthorizedError'
-  /chat/{chatId}/messages/{messageId}/read:
+          
+  /chats/{chatId}/messages/{messageId}/read:
     parameters:
       - in: path
         name: chatId

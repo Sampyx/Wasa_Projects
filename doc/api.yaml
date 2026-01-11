@@ -24,51 +24,6 @@ servers:
 security:
   - bearerAuth: []
 
-components:
-  
-  responses:
-    NotFoundError:
-      description: Resource not found
-      content:
-        application/json:
-          schema:
-            type: object
-            description: Error response schema
-            properties:
-              error:
-                type: string
-                description: Error message
-                example: Not found
-    UnauthorizedError:
-      description: Unauthorized or Forbidden
-      content:
-        application/json:
-          schema:
-            type: object
-            description: Error response schema
-            properties:
-              error:
-                type: string
-                description: Error message
-                example: Unauthorized
-    ValidationError:
-      description: Invalid input data
-      content:
-        application/json:
-          schema:
-            type: object
-            description: Error response schema
-            properties:
-              error:
-                type: string
-                description: Error message
-                example: Validation error
-    securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      description: Use your User ID as the token
-
 paths:
   /login:
     post:
@@ -118,7 +73,7 @@ paths:
               type: object
               description: Request body for updating username
               required:
-                - newUserName
+                - newUsername
               properties:
                 newUsername:
                   type: string
@@ -127,12 +82,8 @@ paths:
                   maxLength: 40
                   pattern: "^[a-zA-Z0-9._]+$"
       responses:
-        '200':
+        '204':
           description: Username updated successfully
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/User'
         '400':
           $ref: '#/components/responses/ValidationError'
         '403':
@@ -164,12 +115,8 @@ paths:
                   maxLength: 2048
                   pattern: "^https?://.*$"
       responses:
-        '200':
+        '204':
           description: Photo updated
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/User'
         '403':
           $ref: '#/components/responses/UnauthorizedError'
 
@@ -244,7 +191,7 @@ paths:
                   type: integer
                   description: The ID of the user to start a chat with.
       responses:
-        '201':
+        '200':
           description: Chat created successfully
           content:
             application/json:
@@ -283,7 +230,6 @@ paths:
                   $ref: '#/components/schemas/Message'
         '403':
           $ref: '#/components/responses/UnauthorizedError'
-
 
   /chats/{chatId}/messages:
     parameters:
@@ -381,6 +327,7 @@ paths:
           application/json:
             schema:
               type: object
+              description: Request body for forwarding a message
               required: [destinationConversationId]
               properties:
                 destinationConversationId:
@@ -431,7 +378,7 @@ paths:
                   description: The emoji character to react with.
                   minLength: 1
                   maxLength: 6
-                  pattern: '^.*$' 
+                  pattern: '^.*$'
                   example: "👍"
       responses:
         '200':
@@ -448,7 +395,7 @@ paths:
       operationId: uncommentMessage
       tags: [message]
       parameters:
-        - in : query
+        - in: query
           name: reactionId
           required: true
           description: Unique ID of the reaction to remove
@@ -460,7 +407,7 @@ paths:
           description: Reaction removed
         '403':
           $ref: '#/components/responses/UnauthorizedError'
-          
+
   /chats/{chatId}/messages/{messageId}/read:
     parameters:
       - in: path
@@ -480,11 +427,15 @@ paths:
     post:
       summary: Mark message as read
       description: Mark a specific message as read by the authenticated user.
-      operationId: messageRead 
+      operationId: messageRead
       tags: [message]
       responses:
         '200':
           description: Message marked as read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
         '403':
           $ref: '#/components/responses/UnauthorizedError'
 
@@ -495,7 +446,7 @@ paths:
       operationId: createGroup
       tags: [group]
       requestBody:
-        required: true 
+        required: true
         content:
           application/json:
             schema:
@@ -508,11 +459,13 @@ paths:
                   description: The name of the group.
                   minLength: 1
                   maxLength: 50
+                  pattern: "^[a-zA-Z0-9 _-]+$"
                 members:
                   type: array
                   description: Array of user IDs to include in the group.
                   items:
                     type: integer
+                    description: User ID of a group member
                   minItems: 1
                   maxItems: 199
       responses:
@@ -554,6 +507,10 @@ paths:
       responses:
         '200':
           description: User added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chat'
         '403':
           $ref: '#/components/responses/UnauthorizedError'
         '404':
@@ -605,8 +562,8 @@ paths:
                   maxLength: 50
                   pattern: "^[a-zA-Z0-9 _-]+$"
       responses:
-        '200':
-          description: Updated
+        '204':
+          description: Group name updated
         '403':
           $ref: '#/components/responses/UnauthorizedError'
         '404':
@@ -641,17 +598,12 @@ paths:
                   format: uri
                   pattern: "^https?://.*$"
       responses:
-        '200':
-          description: Updated
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Chat'
+        '204':
+          description: Group photo updated
         '403':
           $ref: '#/components/responses/UnauthorizedError'
         '404':
           $ref: '#/components/responses/NotFoundError'
-
 
 components:
   securitySchemes:
@@ -847,6 +799,6 @@ components:
           minLength: 1
           maxLength: 6
           pattern: '^.*$'
-          example: "総"
+          example: "👍"
         user:
           $ref: '#/components/schemas/User'

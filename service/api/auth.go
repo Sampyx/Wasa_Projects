@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/Sampyx/Wasa_Projects/service/struct_types"
 )
 
 func checkAuth(w http.ResponseWriter, r *http.Request) bool {
@@ -25,24 +27,24 @@ func checkAuth(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-func currentUser(r *http.Request) (User, bool) {
+func currentUser(r *http.Request) (struct_types.User, bool) {
 	auth := r.Header.Get("Authorization")
 	if auth == "" {
-		return User{}, false
+		return struct_types.User{}, false
 	}
 	idStr := strings.TrimSpace(auth)
 	userID, err := strconv.Atoi(idStr)
 	if err != nil {
-		return User{}, false
+		return struct_types.User{}, false
 	}
 	return getUserByID(int64(userID))
 }
 
-func getUserByID(id int64) (User, bool) {
+func getUserByID(id int64) (struct_types.User, bool) {
 	for _, u := range Users {
 		if u.User_Id == id {
 			return u, true
 		}
 	}
-	return User{}, false
+	return struct_types.User{}, false
 }

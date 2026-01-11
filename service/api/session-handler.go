@@ -6,25 +6,20 @@ import (
 	"regexp"
 	"strconv"
 
+	"github.com/Sampyx/Wasa_Projects/service/struct_types"
 	"github.com/julienschmidt/httprouter"
 )
-
-type User struct {
-	User_Id   int64  `json:"User_Id"`
-	Username  string `json:"Username"`
-	Photo_url string `json:"Photo_url"`
-}
 
 type loginRequest struct {
 	Username  string `json:"username"`
 	Photo_url string `json:"photo_url"`
 }
 type loginResponse struct {
-	Token string `json:"token"`
-	User  User   `json:"user"`
+	Token string            `json:"token"`
+	User  struct_types.User `json:"user"`
 }
 
-var Users = []User{
+var Users = []struct_types.User{
 	{User_Id: 0, Username: "Maria", Photo_url: "http://example.com/maria.jpg"},
 	{User_Id: 1, Username: "Mario", Photo_url: "http://example.com/mario.jpg"},
 	{User_Id: 2, Username: "Markus", Photo_url: "http://example.com/mark.jpg"},
@@ -68,7 +63,7 @@ func (rt *_router) doLogin(w http.ResponseWriter, r *http.Request, ps httprouter
 	if loginReq.Photo_url == "" {
 		loginReq.Photo_url = "http://example.com/default.jpg"
 	}
-	newUser := User{
+	newUser := struct_types.User{
 		User_Id:   int64(len(Users)),
 		Username:  loginReq.Username,
 		Photo_url: loginReq.Photo_url,

@@ -6,45 +6,20 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Sampyx/Wasa_Projects/service/struct_types"
 	"github.com/julienschmidt/httprouter"
 )
 
-type Message struct {
-	Message_Id   int64      `json:"Message_Id"`
-	Chat_Id      int64      `json:"Chat_Id"`
-	Sender       string     `json:"Sender"`
-	Content      string     `json:"Content"`
-	Content_Type string     `json:"Content_Type"`
-	Sent_At      string     `json:"Sent_At"`
-	Status       string     `json:"Status"`
-	Reactions    []Reaction `json:"Reactions"`
-}
+type Chats []struct_types.Chat
 
-type Reaction struct {
-	Username    string `json:"Username"`
-	Emoji       string `json:"Emoji"`
-	Reaction_Id int64  `json:"Reaction_Id"`
-}
-
-type Chat struct {
-	Chat_Id    int64     `json:"Chat_Id"`
-	Chat_Type  string    `json:"Chat_Type"`
-	Chat_Name  string    `json:"Chat_Name"`
-	Group_Icon string    `json:"Group_Icon"`
-	Created_At string    `json:"Created_At"`
-	Members    []int64   `json:"Members"` // Assuming User struct is defined elsewhere and exported
-	Messages   []Message `json:"Messages"`
-}
-type Chats []Chat
-
-var chatMessage = []Message{
-	{Message_Id: 101, Chat_Id: 1, Sender: "alice", Content: "Hello, Bob!", Content_Type: "text", Sent_At: "2023-10-01T10:05:00Z", Status: "sent", Reactions: []Reaction{{Username: "alice", Emoji: "👍"}, {Username: "alice", Emoji: "❤️"}}},
-	{Message_Id: 102, Chat_Id: 1, Sender: "bob", Content: "Hi, Alice! How are you?", Content_Type: "text", Sent_At: "2023-10-01T10:06:00Z", Status: "delivered", Reactions: []Reaction{{Username: "bob", Emoji: "😊"}}},
-	{Message_Id: 201, Chat_Id: 2, Sender: "charlie", Content: "Hey everyone, welcome to the group!", Content_Type: "text", Sent_At: "2023-11-15T15:35:00Z", Status: "sent", Reactions: []Reaction{{Username: "charlie", Emoji: "🎉"}}}}
+var chatMessage = []struct_types.Message{
+	{Message_Id: 101, Chat_Id: 1, Sender: "alice", Content: "Hello, Bob!", Content_Type: "text", Sent_At: "2023-10-01T10:05:00Z", Status: "sent", Reactions: []struct_types.Reaction{{Username: "alice", Emoji: "👍"}, {Username: "alice", Emoji: "❤️"}}},
+	{Message_Id: 102, Chat_Id: 1, Sender: "bob", Content: "Hi, Alice! How are you?", Content_Type: "text", Sent_At: "2023-10-01T10:06:00Z", Status: "delivered", Reactions: []struct_types.Reaction{{Username: "bob", Emoji: "😊"}}},
+	{Message_Id: 201, Chat_Id: 2, Sender: "charlie", Content: "Hey everyone, welcome to the group!", Content_Type: "text", Sent_At: "2023-11-15T15:35:00Z", Status: "sent", Reactions: []struct_types.Reaction{{Username: "charlie", Emoji: "🎉"}}}}
 
 var chats = Chats{
-	Chat{Chat_Id: 1, Chat_Type: "private", Chat_Name: "alice", Group_Icon: "", Created_At: "2023-10-01T10:00:00Z", Members: []int64{1, 2}, Messages: []Message{chatMessage[0], chatMessage[1]}},
-	Chat{Chat_Id: 2, Chat_Type: "group", Chat_Name: "friends", Group_Icon: "icon_url", Created_At: "2023-11-15T15:30:00Z", Members: []int64{3, 4, 5}, Messages: []Message{chatMessage[2]}},
+	struct_types.Chat{Chat_Id: 1, Chat_Type: "private", Chat_Name: "alice", Group_Icon: "", Created_At: "2023-10-01T10:00:00Z", Members: []int64{1, 2}, Messages: []struct_types.Message{chatMessage[0], chatMessage[1]}},
+	struct_types.Chat{Chat_Id: 2, Chat_Type: "group", Chat_Name: "friends", Group_Icon: "icon_url", Created_At: "2023-11-15T15:30:00Z", Members: []int64{3, 4, 5}, Messages: []struct_types.Message{chatMessage[2]}},
 }
 
 func (rt *_router) startNewChat(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
@@ -74,14 +49,14 @@ func (rt *_router) startNewChat(w http.ResponseWriter, r *http.Request, ps httpr
 	user, _ := currentUser(r)
 
 	//------------------------------------ database error
-	newChat := Chat{
+	newChat := struct_types.Chat{
 		Chat_Id:    int64(len(chats)),
 		Chat_Type:  "private",
 		Chat_Name:  "",
 		Group_Icon: "",
 		Created_At: "timestamp",
 		Members:    []int64{user.User_Id, reqNewChat.User_Id},
-		Messages:   []Message{},
+		Messages:   []struct_types.Message{},
 	}
 	chats = append(chats, newChat)
 	w.Header().Set("content-type", "application/json")
@@ -186,7 +161,7 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 	//------------- database implementation
 	for i, chat := range chats {
 		if chat.Chat_Id == chatId {
-			newMsg := Message{
+			newMsg := struct_types.Message{
 				Message_Id:   int64(len(chat.Messages)),
 				Chat_Id:      chatId,
 				Sender:       user.Username,
@@ -194,7 +169,7 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 				Content_Type: newMessage.Content_Type,
 				Sent_At:      newMessage.Sent_At,
 				Status:       "sent",
-				Reactions:    []Reaction{},
+				Reactions:    []struct_types.Reaction{},
 			}
 			chats[i].Messages = append(chats[i].Messages, newMsg)
 			w.Header().Set("content-type", "application/json")
@@ -227,7 +202,7 @@ func (rt *_router) deleteMessage(w http.ResponseWriter, r *http.Request, ps http
 		http.Error(w, "Invalid user", http.StatusUnauthorized)
 		return
 	}
-
+	// --- database
 	for i, chat := range chats {
 		if chat.Chat_Id == chatId {
 			for j, msg := range chat.Messages {
@@ -272,7 +247,7 @@ func (rt *_router) forwardMessage(w http.ResponseWriter, r *http.Request, ps htt
 		http.Error(w, "Invalid message ID", http.StatusBadRequest)
 		return
 	}
-	var messageToForward *Message
+	var messageToForward *struct_types.Message
 	for _, chat := range chats {
 		if chat.Chat_Id == chatId {
 			for _, msg := range chat.Messages {
@@ -295,7 +270,7 @@ func (rt *_router) forwardMessage(w http.ResponseWriter, r *http.Request, ps htt
 	}
 	for i, chat := range chats {
 		if chat.Chat_Id == chatId {
-			newMsg := Message{
+			newMsg := struct_types.Message{
 				Message_Id:   int64(len(chats[i].Messages)),
 				Chat_Id:      chatId,
 				Sender:       user.Username,
@@ -303,7 +278,7 @@ func (rt *_router) forwardMessage(w http.ResponseWriter, r *http.Request, ps htt
 				Content_Type: messageToForward.Content_Type,
 				Sent_At:      "timestamp",
 				Status:       "sent",
-				Reactions:    []Reaction{},
+				Reactions:    []struct_types.Reaction{},
 			}
 			chats[i].Messages = append(chats[i].Messages, newMsg)
 			w.Header().Set("content-type", "application/json")
@@ -353,7 +328,7 @@ func (rt *_router) commentMessage(w http.ResponseWriter, r *http.Request, ps htt
 		if chat.Chat_Id == chatId {
 			for j, msg := range chat.Messages {
 				if msg.Message_Id == messageId {
-					newReaction := Reaction{
+					newReaction := struct_types.Reaction{
 						Username:    user.Username,
 						Emoji:       commentReq.Emoji,
 						Reaction_Id: int64(len(msg.Reactions)),
@@ -398,7 +373,7 @@ func (rt *_router) uncommentMessage(w http.ResponseWriter, r *http.Request, ps h
 		return
 	}
 	if chats[chatId].Messages[messageId].Reactions[reactionId].Username == user.Username {
-		chats[chatId].Messages[messageId].Reactions[reactionId] = Reaction{}
+		chats[chatId].Messages[messageId].Reactions[reactionId] = struct_types.Reaction{}
 		w.Header().Set("content-type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		if encErr := json.NewEncoder(w).Encode(map[string]string{"status": "reaction deleted"}); encErr != nil {
@@ -446,7 +421,7 @@ func (rt *_router) searchUsers(w http.ResponseWriter, r *http.Request, ps httpro
 		http.Error(w, "username query parameter is required", http.StatusBadRequest)
 		return
 	}
-	var matchedUsers []User
+	var matchedUsers []struct_types.User
 	for _, user := range Users {
 		if strings.HasPrefix(strings.ToLower(user.Username), searchQuery) {
 			matchedUsers = append(matchedUsers, user)

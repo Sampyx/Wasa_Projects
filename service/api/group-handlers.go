@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/Sampyx/Wasa_Projects/service/struct_types"
 	"github.com/julienschmidt/httprouter"
 )
 
@@ -23,14 +24,14 @@ func (rt *_router) createGroup(w http.ResponseWriter, r *http.Request, ps httpro
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
-	newGroup := Chat{
+	newGroup := struct_types.Chat{
 		Chat_Id:    int64(len(chats)),
 		Chat_Type:  "group",
 		Chat_Name:  reqNewGroup.Name,
 		Group_Icon: reqNewGroup.Group_Icon,
 		Members:    reqNewGroup.Members,
 		Created_At: "timestamp",
-		Messages:   []Message{},
+		Messages:   []struct_types.Message{},
 	}
 	chats = append(chats, newGroup)
 

@@ -687,7 +687,6 @@ components:
         group_name:
           type: string
           description: Name of the group if chat_type is group.
-          nullable: true
           minLength: 0
           maxLength: 50
           pattern: "^.*$"
@@ -696,7 +695,6 @@ components:
           type: string
           description: URL to the group icon.
           format: uri
-          nullable: true
           minLength: 0
           maxLength: 2048
           pattern: "^https?://.*$"

@@ -13,12 +13,12 @@ import (
 	"github.com/Sampyx/Wasa_Projects/service/struct_types"
 )
 
-func (db *appdbimpl) GetUserById(Id int64) (*struct_types.User, error) {
+func (db *appdbimpl) GetUserById(id int64) (*struct_types.User, error) {
 
 	query := "SELECT user_id, username, photo_url FROM users WHERE user_id = ?"
 	user := &struct_types.User{}
 
-	err := db.c.QueryRow(query, Id).Scan(&user.User_Id, &user.Username, &user.Photo_url)
+	err := db.c.QueryRow(query, id).Scan(&user.User_Id, &user.Username, &user.Photo_url)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("Not found") // User not found
@@ -80,12 +80,17 @@ func (db *appdbimpl) DoLogin(username string, photo_url string) (*struct_types.U
 			return nil, "", fmt.Errorf("Cannot register again")
 		}
 		return user, "login", nil
+
 	}
 	// User not found, create new user
 	newUser := &struct_types.User{
 		Username:  username,
 		Photo_url: photo_url,
 	}
+	if username == "" || photo_url == "" {
+		return nil, "", fmt.Errorf("Username and photo required for registration")
+	}
+
 	result, err := db.c.Exec("INSERT INTO users (username, photo_url) VALUES (?, ?)", newUser.Username, newUser.Photo_url)
 	if err != nil {
 		return nil, "", fmt.Errorf("Database error: %w", err)
@@ -105,7 +110,7 @@ func (db *appdbimpl) SetMyUserName(userId int64, newUsername string) error {
 
 	if err != nil {
 
-		//Check if the error is because the username is already taken (UNIQUE constraint violation)
+		// Check if the error is because the username is already taken (UNIQUE constraint violation)
 
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return fmt.Errorf("Username '%s' is already taken", newUsername)

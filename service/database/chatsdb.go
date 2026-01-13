@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 
 	"github.com/Sampyx/Wasa_Projects/service/struct_types"
 )
@@ -22,11 +23,14 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	// Get members
 	memberQuery := "SELECT user_id FROM chat_members WHERE chat_id = ?"
 	rows, err := db.c.Query(memberQuery, chatId)
+
 	if err != nil {
 		return nil, fmt.Errorf("Database error: %w", err)
 	}
 	defer rows.Close()
+
 	var members []int64
+
 	for rows.Next() {
 		var userId int64
 		if err := rows.Scan(&userId); err != nil {
@@ -35,6 +39,31 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 		members = append(members, userId)
 	}
 	chat.Members = members
+
+	messageQuery := "SELECT message_id, chat_id, sender_id, content, content_type, sent_at , status FROM messages WHERE chat_id = ? ORDER BY sent_at ASC"
+	msgRows, err := db.c.Query(messageQuery, chatId)
+
+	if err != nil {
+		return nil, fmt.Errorf("Database error: %w", err)
+	}
+	defer msgRows.Close()
+
+	var messages []*struct_types.Message
+
+	for msgRows.Next() {
+		var msg struct_types.Message
+		if err := msgRows.Scan(&msg.Message_Id, &msg.Chat_Id, &msg.Sender, &msg.Content, &msg.Content_Type, &msg.Sent_At, &msg.Status); err != nil {
+			return nil, fmt.Errorf("Database error: %w", err)
+		}
+		messages = append(messages, &msg)
+	}
+	chat.Messages = messages
+	if msgRows.Err() != nil {
+		return nil, fmt.Errorf("Row iteration error: %w", err)
+	}
+	if rows.Err() != nil {
+		return nil, fmt.Errorf("Row iteration error: %w", err)
+	}
 	return chat, nil
 }
 func (db *appdbimpl) StartNewChat(userId1, userId2 int64) (*struct_types.Chat, error) {
@@ -75,23 +104,109 @@ func (db *appdbimpl) StartNewChat(userId1, userId2 int64) (*struct_types.Chat, e
 }
 
 func (db *appdbimpl) GetMyConversations(userId int64) ([]*struct_types.ChatPreview, error) {
-	query := `SELECT c.chat_id, c.chat_name, c.group_icon, m.last_message, m.last_sent_at 
-			  FROM chats c
-			  JOIN chat_members cm ON c.chat_id = cm.chat_id
-			  LEFT JOIN (
-				  SELECT chat_id, content AS last_message, sent_at AS last_sent_at
-				  FROM messages
-				  WHERE (chat_id, sent_at) IN (
-					  SELECT chat_id, MAX(sent_at)
-					  FROM messages
-					  GROUP BY chat_id
-				  )
-			  ) m ON c.chat_id = m.chat_id
-			  WHERE cm.user_id = ?
-			  ORDER BY m.last_sent_at DESC;`
-	rows, err := db.c.Query(query, userId)
+
+	query := `SELECT 
+    c.chat_id, 
+    u.username AS display_name, 
+    u.photo_url AS display_icon, 
+    m.content AS last_message, 
+    MAX(m.sent_at) AS last_sent_at
+FROM chats c
+JOIN chat_members cm1 ON c.chat_id = cm1.chat_id
+JOIN chat_members cm2 ON c.chat_id = cm2.chat_id
+JOIN users u ON cm2.user_id = u.user_id
+LEFT JOIN messages m ON c.chat_id = m.chat_id
+WHERE c.chat_type = 'private' 
+  AND cm1.user_id = ? 
+  AND cm2.user_id <> ? 
+GROUP BY c.chat_id
+
+UNION ALL
+
+SELECT 
+    c.chat_id, 
+    c.chat_name AS display_name, 
+    c.group_icon AS display_icon, 
+    m.content AS last_message, 
+    MAX(m.sent_at) AS last_sent_at
+FROM chats c
+JOIN chat_members cm ON c.chat_id = cm.chat_id
+LEFT JOIN messages m ON c.chat_id = m.chat_id
+WHERE c.chat_type = 'group' 
+  AND cm.user_id = ?  
+GROUP BY c.chat_id
+ORDER BY last_sent_at DESC;`
+
+	rows, err := db.c.Query(query, userId, userId, userId)
+
 	if err != nil {
 		return nil, fmt.Errorf("Database error: %w", err)
 	}
 
+	defer rows.Close()
+
+	var chats []*struct_types.ChatPreview
+	var last_message sql.NullString
+	var last_sent_at sql.NullString
+
+	for rows.Next() {
+		var chat struct_types.ChatPreview
+		err := rows.Scan(&chat.Chat_Id, &chat.Chat_Name, &chat.Photo_url, &last_message, &last_sent_at)
+		if err != nil {
+			return nil, fmt.Errorf("Database error: %w", err)
+		}
+		if last_message.Valid {
+			chat.Last_Message = last_message.String
+			chat.Last_Sent_At = last_sent_at.String
+		}
+
+		chats = append(chats, &chat)
+	}
+	if rows.Err() != nil {
+		return nil, fmt.Errorf("Row iteration error: %w", err)
+	}
+	sort.Slice(chats, func(i, j int) bool {
+		return chats[i].Last_Sent_At > chats[j].Last_Sent_At
+	})
+
+	return chats, nil
+}
+
+func (db *appdbimpl) GetConversation(chatId int64) ([]*struct_types.Message, error) {
+
+	dbChat, err := db.GetChatById(chatId)
+	if err != nil {
+		return nil, err
+	}
+
+	var messages []*struct_types.Message
+	for _, message := range dbChat.Messages {
+		messages = append(messages, &struct_types.Message{
+			Message_Id:   message.Message_Id,
+			Chat_Id:      message.Chat_Id,
+			Sender:       message.Sender,
+			Content:      message.Content,
+			Content_Type: message.Content_Type,
+			Sent_At:      message.Sent_At,
+			Status:       message.Status,
+		})
+		reactions, err := db.GetMessageReactions(message.Message_Id, chatId)
+		if err != nil {
+			return nil, err
+		}
+		var reactionsList []*struct_types.Reaction
+		for _, reaction := range reactions {
+			reactionsList = append(reactionsList, &struct_types.Reaction{
+				Reaction_Id: reaction.Reaction_Id,
+				Message_Id:  reaction.Message_Id,
+				Username:    reaction.Username,
+				Emoji:       reaction.Emoji,
+			})
+		}
+
+		message.Reactions = reactionsList
+
+	}
+
+	return messages, nil
 }

@@ -19,11 +19,13 @@ type loginResponse struct {
 	User  struct_types.User `json:"user"`
 }
 
-var Users = []struct_types.User{
-	{User_Id: 0, Username: "Maria", Photo_url: "http://example.com/maria.jpg"},
-	{User_Id: 1, Username: "Mario", Photo_url: "http://example.com/mario.jpg"},
-	{User_Id: 2, Username: "Markus", Photo_url: "http://example.com/mark.jpg"},
-	{User_Id: 3, Username: "Luigi", Photo_url: "http://example.com/luigi.jpg"},
+func checkAuth(w http.ResponseWriter, r *http.Request) bool {
+	auth := r.Header.Get("Authorization")
+	if auth == "" {
+		http.Error(w, "Missing or invalid Bearer token", http.StatusUnauthorized)
+		return false
+	}
+	return true
 }
 
 func (rt *_router) doLogin(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
@@ -39,42 +41,24 @@ func (rt *_router) doLogin(w http.ResponseWriter, r *http.Request, ps httprouter
 		http.Error(w, `{"error": "Invalid username format"}`, http.StatusBadRequest)
 		return
 	}
-
-	for _, user := range Users {
-		if user.Username == loginReq.Username { // strings.EqualFold(u.Username, req.Username)
-			resp := loginResponse{
-				Token: strconv.Itoa(int(user.User_Id)),
-				User:  user,
-			}
-			if loginReq.Photo_url != "" {
-				http.Error(w, `{"error": "Cannot register again"}`, http.StatusBadRequest)
-				return
-			}
-
-			w.Header().Set("content-type", "application/json")
-			w.WriteHeader(http.StatusOK)
-			if err := json.NewEncoder(w).Encode(resp); err != nil {
-				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-			}
-			return
-		}
+	user, messg, err := rt.db.DoLogin(loginReq.Username, loginReq.Photo_url)
+	if err != nil {
+		http.Error(w, messg, http.StatusInternalServerError)
+		return
+	}
+	if user == nil {
+		http.Error(w, `{"error": "Login failed"}`, http.StatusUnauthorized)
+		return
 	}
 
-	if loginReq.Photo_url == "" {
-		loginReq.Photo_url = "http://example.com/default.jpg"
-	}
-	newUser := struct_types.User{
-		User_Id:   int64(len(Users)),
-		Username:  loginReq.Username,
-		Photo_url: loginReq.Photo_url,
-	}
-	Users = append(Users, newUser)
 	resp := loginResponse{
-		Token: strconv.Itoa(int(newUser.User_Id)),
-		User:  newUser,
+		Token: strconv.Itoa(int(user.User_Id)),
+		User:  *user,
 	}
+
 	w.Header().Set("content-type", "application/json")
 	w.WriteHeader(http.StatusOK)
+
 	if err := json.NewEncoder(w).Encode(resp); err != nil {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 	}

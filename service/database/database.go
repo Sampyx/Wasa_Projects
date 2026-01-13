@@ -42,40 +42,32 @@ import (
 type AppDatabase interface {
 	GetName() (string, error)
 	SetName(name string) error
-	// Users
-	DoLogin(username string, photo_url string) (*struct_types.User, bool, error) //Do login true, false if new user created
 
+	DoLogin(username string, photo_url string) (*struct_types.User, string, error) // Returns "login" , "register" or "" if errors
 	GetUserByUsername(username string) (*struct_types.User, error)
 	GetUserById(Id int64) (*struct_types.User, error)
 	SearchUsers(query string) ([]*struct_types.User, error)
 	SetMyUserName(userId int64, newUsername string) error
 	SetMyPhoto(userId int64, photoURL string) error
 
-	// Chats
-	StartNewChat(userId1, userdId2 int64) (int64, error) // returns chatId
+	StartNewChat(userId1, userdId2 int64) (*struct_types.Chat, error)
 	GetChatById(chatId int64) (*struct_types.Chat, error)
-
 	GetMyConversations(userId int64) ([]*struct_types.ChatPreview, error)
 	GetConversation(chatId int64) ([]*struct_types.Message, error)
-	CreatePrivateChat(userId int64) (*struct_types.Chat, error)
-	CreateGroup(name string, memberIds []int64) (*struct_types.Chat, error)
-	GetUserChats(userId int64) ([]*struct_types.Chat, error)
+	CreateGroup(name, photo_url string, memberIds []int64) (*struct_types.Chat, error)
 	AddToGroup(chatId, userId int64) error
 	RemoveGroupMember(chatId, userId int64) error
 	UpdateGroupName(chatId int64, name string) error
 	UpdateGroupIcon(chatId int64, icon string) error
 
-	// Messages
 	SendMessage(chatId, senderId int64, content, contentType string) (int64, error)
-
 	DeleteMessage(messageId, chatId int64) error
-	MessageRead(messageId, userId int64) error
-	ForwardMessage(messageId, sourceChatId int64, destChatId int64) (int64, error)
+	MessageRead(messageId int64) error
+	ForwardMessage(messageId, sourceChatId, destChatId, senderId int64) (int64, error)
 
-	// Reactions
 	CommentMessage(messageId, chatId, userId int64, emoji string) (int64, error)
-	UncommentMessage(message_Id, chat, Id, reactionId int64) error
-	GetMessageReactions(messageId int64) ([]struct_types.Reaction, error)
+	UncommentMessage(message_Id, user_Id, reactionId int64) error
+	GetMessageReactions(messageId, chatId int64) ([]*struct_types.Reaction, error)
 
 	Ping() error
 }
@@ -96,47 +88,53 @@ func New(db *sql.DB) (AppDatabase, error) {
 	err := db.QueryRow(`SELECT name FROM sqlite_master WHERE type='table' AND name='users';`).Scan(&tableName)
 	if errors.Is(err, sql.ErrNoRows) {
 		tables := []string{
-			`CREATE TABLE IF NOT EXISTS users (
-    user_Id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT NOT NULL UNIQUE,
-    photo_url TEXT NOT NULL
-);`,
+			`
+	CREATE TABLE IF NOT EXISTS users (
+		user_id INTEGER PRIMARY KEY AUTOINCREMENT,
+		username TEXT NOT NULL UNIQUE,
+		photo_url TEXT NOT NULL,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);`,
+
 			`CREATE TABLE IF NOT EXISTS chats (
-    chat_Id INTEGER PRIMARY KEY AUTOINCREMENT,
-    chat_type TEXT NOT NULL CHECK(chat_type IN ('private', 'group')),
-    chat_name TEXT,
-    group_icon TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-);`,
+		chat_id INTEGER PRIMARY KEY AUTOINCREMENT,
+		chat_type TEXT NOT NULL CHECK(chat_type IN ('private', 'group')),
+		chat_name TEXT,
+		group_icon TEXT,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);`,
+
 			`CREATE TABLE IF NOT EXISTS chat_members (
-    chat_Id INTEGER NOT NULL,
-    user_Id INTEGER NOT NULL,
-    joined_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (chat_Id, user_Id),
-    FOREIGN KEY (chat_Id) REFERENCES chats(chat_Id),
-    FOREIGN KEY (user_Id) REFERENCES users(user_Id)
-);`,
+		chat_id INTEGER NOT NULL,
+		user_id INTEGER NOT NULL,
+		joined_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		PRIMARY KEY (chat_id, user_id),
+		FOREIGN KEY (chat_id) REFERENCES chats(chat_id),
+		FOREIGN KEY (user_id) REFERENCES users(user_id)
+	);`,
+
 			`CREATE TABLE IF NOT EXISTS messages (
-    message_Id INTEGER PRIMARY KEY AUTOINCREMENT,
-    chat_Id INTEGER NOT NULL,
-    sender_Id INTEGER NOT NULL,
-    content TEXT NOT NULL,
-    content_type TEXT NOT NULL CHECK(content_type IN ('text', 'image')),
-    sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    status TEXT DEFAULT 'sent' CHECK(status IN ('sent', 'received', 'read')),
-    FOREIGN KEY (chat_Id) REFERENCES chats(chat_Id),
-    FOREIGN KEY (sender_Id) REFERENCES users(user_Id)
-);`,
+		message_id INTEGER PRIMARY KEY AUTOINCREMENT,
+		chat_id INTEGER NOT NULL,
+		sender_id INTEGER NOT NULL,
+		content TEXT NOT NULL,
+		content_type TEXT NOT NULL CHECK(content_type IN ('text', 'image')),
+		sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		status TEXT DEFAULT 'sent' CHECK(status IN ('sent', 'received', 'read')),
+		FOREIGN KEY (chat_id) REFERENCES chats(chat_id),
+		FOREIGN KEY (sender_id) REFERENCES users(user_id)
+	);`,
+
 			`CREATE TABLE IF NOT EXISTS reactions (
-    reaction_Id INTEGER PRIMARY KEY AUTOINCREMENT,
-    message_Id INTEGER NOT NULL,
-    user_Id INTEGER NOT NULL,
-    emoji TEXT NOT NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(message_Id, user_Id, emoji),
-    FOREIGN KEY (message_Id) REFERENCES messages(message_Id),
-    FOREIGN KEY (user_Id) REFERENCES users(user_Id)
-);`,
+		reaction_id INTEGER PRIMARY KEY AUTOINCREMENT,
+		message_id INTEGER NOT NULL,
+		user_id INTEGER NOT NULL,
+		emoji TEXT NOT NULL,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		UNIQUE(message_id, user_id, emoji),
+		FOREIGN KEY (message_id) REFERENCES messages(message_id),
+		FOREIGN KEY (user_id) REFERENCES users(user_id),
+	);`,
 		}
 		for _, table := range tables {
 			_, err = db.Exec(table)

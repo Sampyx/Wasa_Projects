@@ -7,36 +7,37 @@ type User struct {
 }
 
 type Chat struct {
-	Chat_Id    int64     `json:"Chat_Id"`
-	Chat_Type  string    `json:"Chat_Type"`
-	Chat_Name  string    `json:"Chat_Name"`
-	Group_Icon string    `json:"Group_Icon"`
-	Created_At string    `json:"Created_At"`
-	Members    []int64   `json:"Members"` // Assuming User struct is defined elsewhere and exported
-	Messages   []Message `json:"Messages"`
+	Chat_Id    int64      `json:"Chat_Id"`
+	Chat_Type  string     `json:"Chat_Type"`
+	Chat_Name  string     `json:"Chat_Name"`
+	Group_Icon string     `json:"Group_Icon"`
+	Created_At string     `json:"Created_At"`
+	Members    []int64    `json:"Members"`
+	Messages   []*Message `json:"Messages"`
 }
 
 type Message struct {
-	Message_Id   int64      `json:"Message_Id"`
-	Chat_Id      int64      `json:"Chat_Id"`
-	Sender       string     `json:"Sender"`
-	Content      string     `json:"Content"`
-	Content_Type string     `json:"Content_Type"`
-	Sent_At      string     `json:"Sent_At"`
-	Status       string     `json:"Status"`
-	Reactions    []Reaction `json:"Reactions"`
+	Message_Id   int64       `json:"Message_Id"`
+	Chat_Id      int64       `json:"Chat_Id"`
+	Sender       string      `json:"Sender"`
+	Content      string      `json:"Content"`
+	Content_Type string      `json:"Content_Type"`
+	Sent_At      string      `json:"Sent_At"`
+	Status       string      `json:"Status"`
+	Reactions    []*Reaction `json:"Reactions"`
 }
 
 type Reaction struct {
 	Username    string `json:"Username"`
 	Emoji       string `json:"Emoji"`
 	Reaction_Id int64  `json:"Reaction_Id"`
+	Message_Id  int64  `json:"Message_Id"`
 }
 
 type ChatPreview struct {
-	Chat_Id     int64  `json:"Chat_Id"`
-	Chat_Name   string `json:"Chat_Name"`
-	Photo_url   string `json:"Photo_url"`
-	LastMessage string `json:"LastMessage"`
-	LastSentAt  string `json:"LastSentAt"`
+	Chat_Id      int64  `json:"Chat_Id"`
+	Chat_Name    string `json:"Chat_Name"`
+	Photo_url    string `json:"Photo_url"`
+	Last_Message string `json:"LastMessage"`
+	Last_Sent_At string `json:"LastSentAt"`
 }

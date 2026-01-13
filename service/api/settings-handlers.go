@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"strconv"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -22,9 +23,9 @@ func (rt *_router) setMyPhoto(w http.ResponseWriter, r *http.Request, ps httprou
 		return
 	}
 
-	me, ok := currentUser(r)
-	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+	userId, err := strconv.Atoi(r.Header.Get("Authorization"))
+	if err != nil {
+		http.Error(w, "Invalid user ID", http.StatusBadRequest)
 		return
 	}
 
@@ -38,24 +39,24 @@ func (rt *_router) setMyPhoto(w http.ResponseWriter, r *http.Request, ps httprou
 		return
 	}
 
-	for i := range Users {
-		if Users[i].User_Id == me.User_Id {
-			Users[i].Photo_url = picReq.Photo_url
-			if err := json.NewEncoder(w).Encode(Users[i]); err != nil {
-				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-			}
-			return
-		}
+	err = rt.db.SetMyPhoto(int64(userId), picReq.Photo_url)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
 	}
-	http.Error(w, "User not found", http.StatusNotFound)
+	if err := json.NewEncoder(w).Encode(map[string]string{"message": "Photo updated successfully"}); err != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 func (rt *_router) setMyUserName(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 	if !checkAuth(w, r) {
 		return
 	}
 
-	me, ok := currentUser(r)
-	if !ok {
+	userId, err := strconv.Atoi(r.Header.Get("Authorization"))
+	if err != nil {
 		http.Error(w, "Invalid user ID", http.StatusBadRequest)
 		return
 	}
@@ -66,26 +67,16 @@ func (rt *_router) setMyUserName(w http.ResponseWriter, r *http.Request, ps http
 	}
 
 	matched, _ := regexp.MatchString(`^[a-zA-Z0-9._]+$`, newUsername.Username)
-	for _, u := range Users {
-		if u.Username == newUsername.Username {
-			http.Error(w, `{"error": "Username already taken"}`, http.StatusConflict)
-			return
-		}
-	}
+
 	if !matched || len(newUsername.Username) < 3 || len(newUsername.Username) > 40 {
 		http.Error(w, `{"error": "Invalid username format"}`, http.StatusBadRequest)
 		return
 	}
 
-	for i := range Users {
-		if Users[i].User_Id == me.User_Id {
-			Users[i].Username = newUsername.Username
-			if err := json.NewEncoder(w).Encode(Users[i]); err != nil {
-				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-			}
-			return
-		}
+	err = rt.db.SetMyUserName(int64(userId), newUsername.Username)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
 	}
-	http.Error(w, "User not found", http.StatusNotFound)
-
+	w.WriteHeader(http.StatusNoContent)
 }

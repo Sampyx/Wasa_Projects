@@ -202,7 +202,7 @@ paths:
         '403':
           $ref: '#/components/responses/UnauthorizedError'
 
-  /chats/{chatId}:
+  /chats/{chatId}/messages:
     parameters:
       - in: path
         name: chatId
@@ -218,28 +218,13 @@ paths:
       tags: [chat]
       responses:
         '200':
-          description: Successful find of messages
+          description: Successful retrieval of chat
           content:
             application/json:
               schema:
-                type: array
-                description: List of messages in the conversation.
-                minItems: 0
-                maxItems: 1000
-                items:
-                  $ref: '#/components/schemas/Message'
+                $ref: '#/components/schemas/Chat'
         '403':
           $ref: '#/components/responses/UnauthorizedError'
-
-  /chats/{chatId}/messages:
-    parameters:
-      - in: path
-        name: chatId
-        required: true
-        description: Unique ID of the chat
-        schema:
-          type: integer
-          description: The unique identifier for the chat.
     post:
       summary: Send a message in a chat
       description: Create and post a new message to the specified conversation.
@@ -259,6 +244,7 @@ paths:
                   description: The text content or image description.
                   minLength: 1
                   maxLength: 4096
+                  pattern: "^[a-zA-Z0-9._]+$"
                 content_type:
                   type: string
                   description: The type of message being sent.
@@ -273,6 +259,7 @@ paths:
         '403':
           $ref: '#/components/responses/UnauthorizedError'
 
+  
   /chats/{chatId}/messages/{messageId}:
     parameters:
       - in: path

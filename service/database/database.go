@@ -88,8 +88,8 @@ func New(db *sql.DB) (AppDatabase, error) {
 	err := db.QueryRow(`SELECT name FROM sqlite_master WHERE type='table' AND name='users';`).Scan(&tableName)
 	if errors.Is(err, sql.ErrNoRows) {
 		tables := []string{
-			`
-	CREATE TABLE IF NOT EXISTS users (
+
+			`CREATE TABLE IF NOT EXISTS users (
 		user_id INTEGER PRIMARY KEY AUTOINCREMENT,
 		username TEXT NOT NULL UNIQUE,
 		photo_url TEXT NOT NULL,
@@ -133,7 +133,7 @@ func New(db *sql.DB) (AppDatabase, error) {
 		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 		UNIQUE(message_id, user_id, emoji),
 		FOREIGN KEY (message_id) REFERENCES messages(message_id),
-		FOREIGN KEY (user_id) REFERENCES users(user_id),
+		FOREIGN KEY (user_id) REFERENCES users(user_id)
 	);`,
 		}
 		for _, table := range tables {

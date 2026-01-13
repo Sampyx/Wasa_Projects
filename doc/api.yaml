@@ -789,7 +789,11 @@ components:
         - emoji
         - user
         - reaction_id
+        - message_id
       properties:
+        message_id:
+          type: integer
+          description: ID of the message this reaction belongs to.
         reaction_id:
           type: integer
           description: Unique identifier for the reaction.

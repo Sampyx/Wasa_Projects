@@ -212,8 +212,8 @@ paths:
           type: integer
           description: The unique identifier for the chat.
     get:
-      summary: Get messages in a chat
-      description: Retrieve messages for a specific chat.
+      summary: Get a chat
+      description: Retrieve an specific chat.
       operationId: getConversation
       tags: [chat]
       responses:
@@ -255,7 +255,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Message'
+                $ref: '#/components/schemas/Chat'
         '403':
           $ref: '#/components/responses/UnauthorizedError'
 

@@ -28,9 +28,10 @@ func (db *appdbimpl) GetUserById(id int64) (*struct_types.User, error) {
 	return user, nil
 }
 
-func (db *appdbimpl) SearchUsers(queryStr string) ([]*struct_types.User, error) {
-	query := "SELECT user_id, username, photo_url FROM users WHERE username LIKE ?"
-	rows, err := db.c.Query(query, "%"+queryStr+"%")
+func (db *appdbimpl) SearchUsers(queryStr string, userid int64) ([]*struct_types.User, error) {
+	query := "SELECT user_id, username, photo_url FROM users WHERE username LIKE ? AND user_id != ?;"
+	queryStrWildcard := "%" + queryStr + "%"
+	rows, err := db.c.Query(query, queryStrWildcard, userid)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("User not found") // No users found
@@ -57,7 +58,7 @@ func (db *appdbimpl) SearchUsers(queryStr string) ([]*struct_types.User, error) 
 }
 
 func (db *appdbimpl) GetUserByUsername(username string) (*struct_types.User, error) {
-	query := "SELECT * FROM users WHERE username = ?"
+	query := "SELECT user_id, username, photo_url FROM users WHERE username = ?"
 	user := &struct_types.User{}
 	err := db.c.QueryRow(query, username).Scan(&user.User_Id, &user.Username, &user.Photo_url)
 	if err != nil {
@@ -77,6 +78,7 @@ func (db *appdbimpl) DoLogin(username string, photo_url string) (*struct_types.U
 
 	if user != nil {
 		if photo_url != "" {
+			println("cannot register")
 			return nil, "", fmt.Errorf("Cannot register again")
 		}
 		return user, "login", nil

@@ -10,14 +10,15 @@ import (
 )
 
 func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
-	query := "SELECT chats.chat_id, chats.chat_type, chats.chat_name, chats.group_icon, chats.created_at FROM chats WHERE chat_id = ?"
+	query := "SELECT chats.chat_id, chats.chat_type, chats.created_at FROM chats WHERE chat_id = ?"
 	chat := &struct_types.Chat{}
 
-	err := db.c.QueryRow(query, chatId).Scan(&chat.Chat_Id, &chat.Chat_Type, &chat.Chat_Name, &chat.Group_Icon, &chat.Created_At)
+	err := db.c.QueryRow(query, chatId).Scan(&chat.Chat_Id, &chat.Chat_Type, &chat.Created_At)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("Not found") // Chat not found
 		}
+		println("error", err.Error())
 		return nil, fmt.Errorf("Database error: %w", err)
 	}
 	// Get members
@@ -25,6 +26,7 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	rows, err := db.c.Query(memberQuery, chatId)
 
 	if err != nil {
+		println("error", err.Error())
 		return nil, fmt.Errorf("Database error: %w", err)
 	}
 	defer rows.Close()
@@ -34,6 +36,8 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	for rows.Next() {
 		var userId int64
 		if err := rows.Scan(&userId); err != nil {
+
+			println("error", err.Error())
 			return nil, fmt.Errorf("Database error: %w", err)
 		}
 		members = append(members, userId)
@@ -44,6 +48,10 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	msgRows, err := db.c.Query(messageQuery, chatId)
 
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return chat, nil // No messages found, return chat without messages
+		}
+
 		return nil, fmt.Errorf("Database error: %w", err)
 	}
 	defer msgRows.Close()
@@ -53,6 +61,8 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	for msgRows.Next() {
 		var msg struct_types.Message
 		if err := msgRows.Scan(&msg.Message_Id, &msg.Chat_Id, &msg.Sender, &msg.Content, &msg.Content_Type, &msg.Sent_At, &msg.Status); err != nil {
+
+			println("error", err.Error())
 			return nil, fmt.Errorf("Database error: %w", err)
 		}
 		messages = append(messages, &msg)
@@ -66,13 +76,13 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	}
 	return chat, nil
 }
+
 func (db *appdbimpl) StartNewChat(userId1, userId2 int64) (*struct_types.Chat, error) {
 
-	if userId1 == userId2 {
+	if userId1 == userId2 || userId1 <= 0 || userId2 <= 0 {
 		return nil, errors.New("Cannot start a chat with oneself")
 	}
-	// 1. Check if a chat between these two users already exists
-	queryCheck := `SELECT *
+	queryCheck := `SELECT c.chat_id
 					FROM chats c
 					JOIN chat_members m1 ON c.chat_id = m1.chat_id
 					JOIN chat_members m2 ON c.chat_id = m2.chat_id
@@ -82,10 +92,10 @@ func (db *appdbimpl) StartNewChat(userId1, userId2 int64) (*struct_types.Chat, e
 
 	var chatId int64
 
-	err := db.c.QueryRow(queryCheck, userId1, userId2).Scan(&chatId)
-
-	if err == nil && chatId != 0 {
+	if err := db.c.QueryRow(queryCheck, userId1, userId2).Scan(&chatId); err == nil && chatId != 0 {
 		return db.GetChatById(chatId)
+	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("Database error: %w", err)
 	}
 
 	newChat, err := db.c.Exec("INSERT INTO chats (chat_type) Values ('private')")

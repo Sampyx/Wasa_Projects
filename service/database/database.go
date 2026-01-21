@@ -46,7 +46,7 @@ type AppDatabase interface {
 	DoLogin(username string, photo_url string) (*struct_types.User, string, error) // Returns "login" , "register" or "" if errors
 	GetUserByUsername(username string) (*struct_types.User, error)
 	GetUserById(Id int64) (*struct_types.User, error)
-	SearchUsers(query string) ([]*struct_types.User, error)
+	SearchUsers(query string, userid int64) ([]*struct_types.User, error)
 	SetMyUserName(userId int64, newUsername string) error
 	SetMyPhoto(userId int64, photoURL string) error
 
@@ -65,7 +65,7 @@ type AppDatabase interface {
 	MessageRead(messageId int64) error
 	ForwardMessage(messageId, sourceChatId, destChatId, senderId int64) (int64, error)
 
-	CommentMessage(messageId, chatId, userId int64, emoji string) (int64, error)
+	CommentMessage(messageId, userId int64, emoji string) (int64, error)
 	UncommentMessage(message_Id, user_Id, reactionId int64) error
 	GetMessageReactions(messageId, chatId int64) ([]*struct_types.Reaction, error)
 

@@ -13,9 +13,9 @@ func (rt *_router) createGroup(w http.ResponseWriter, r *http.Request, ps httpro
 		return
 	}
 	var reqNewGroup struct {
-		Name       string  `json:"Name"`
-		Members    []int64 `json:"Members"`
-		Group_Icon string  `json:"Group_Icon"`
+		Name       string  `json:"name"`
+		Members    []int64 `json:"members"`
+		Group_Icon string  `json:"group_icon"`
 	}
 
 	err := json.NewDecoder(r.Body).Decode(&reqNewGroup)

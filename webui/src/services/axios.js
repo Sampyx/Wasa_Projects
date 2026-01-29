@@ -5,4 +5,17 @@ const instance = axios.create({
 	timeout: 1000 * 5
 });
 
+// IDKKK impostare token in header for each request
+instance.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('authToken')
+    if (token) {
+      config.headers = config.headers || {}
+      config.headers.Authorization = token
+    }
+    return config
+  },
+  (error) => Promise.reject(error)
+)
+
 export default instance;

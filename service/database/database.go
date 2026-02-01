@@ -43,7 +43,7 @@ type AppDatabase interface {
 	GetName() (string, error)
 	SetName(name string) error
 
-	DoLogin(username string, photo_url string) (*struct_types.User, string, error) // Returns "login" , "register" or "" if errors
+	DoLogin(username string, photo_url string) (*struct_types.User, error) // Returns "login" , "register" or "" if errors
 	GetUserByUsername(username string) (*struct_types.User, error)
 	GetUserById(Id int64) (*struct_types.User, error)
 	SearchUsers(query string, userid int64) ([]*struct_types.User, error)

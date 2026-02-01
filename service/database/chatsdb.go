@@ -119,7 +119,8 @@ func (db *appdbimpl) GetMyConversations(userId int64) ([]*struct_types.ChatPrevi
     c.chat_id, 
     u.username AS display_name, 
     u.photo_url AS display_icon, 
-    m.content AS last_message, 
+    m.content AS last_message,
+	m.content_type AS content_type, 
     MAX(m.sent_at) AS last_sent_at
 FROM chats c
 JOIN chat_members cm1 ON c.chat_id = cm1.chat_id
@@ -138,6 +139,7 @@ SELECT
     c.chat_name AS display_name, 
     c.group_icon AS display_icon, 
     m.content AS last_message, 
+	m.content_type AS content_type,
     MAX(m.sent_at) AS last_sent_at
 FROM chats c
 JOIN chat_members cm ON c.chat_id = cm.chat_id
@@ -158,16 +160,18 @@ ORDER BY last_sent_at DESC;`
 	var chats []*struct_types.ChatPreview
 	var last_message sql.NullString
 	var last_sent_at sql.NullString
+	var content_type sql.NullString
 
 	for rows.Next() {
 		var chat struct_types.ChatPreview
-		err := rows.Scan(&chat.Chat_Id, &chat.Chat_Name, &chat.Photo_url, &last_message, &last_sent_at)
+		err := rows.Scan(&chat.Chat_Id, &chat.Chat_Name, &chat.Photo_url, &last_message, &content_type, &last_sent_at)
 		if err != nil {
 			return nil, fmt.Errorf("Database error: %w", err)
 		}
 		if last_message.Valid {
 			chat.Last_Message = last_message.String
 			chat.Last_Sent_At = last_sent_at.String
+			chat.Content_Type = content_type.String
 		}
 
 		chats = append(chats, &chat)

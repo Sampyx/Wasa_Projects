@@ -1,7 +1,7 @@
 <script>
 import axios from '../services/axios.js';
-import ErrorMsg from '../components/ErrorMsg.vue';
 import LoadingSpinner from '../components/LoadingSpinner.vue';
+import ProfileView from './ProfileView.vue';
 export default {
 	data: function() {
 		return {
@@ -10,8 +10,12 @@ export default {
 			conversations: [],
 			selectedConversation: null,
 			chatMessages: [],
-			newMessage: '',
-			myUsername: localStorage.getItem('username') || 'Guest',
+			newMessage: '',			
+			imageData: null,
+			imageName: '',
+			sending: false,			
+			myUsername: localStorage.getItem('username') ,
+			userdId: localStorage.getItem('authToken')
 		}
 	},
 	async mounted() {
@@ -31,7 +35,7 @@ export default {
 		},
 		async selectConversation(conv) {
 			this.selectedConversation = conv;
-			await this.getConversation(conv.id);
+			await this.getConversation(conv.Chat_Id);
 		},
 		async getConversation(conversationId) {
 			try {
@@ -42,17 +46,38 @@ export default {
 			}
 		},
 		async sendMessage() {
-			if (!this.newMessage.trim()) return;
-			
+			if (!this.newMessage.trim() && !this.imageData) return;
+			if (!this.selectedConversation) return;
+			this.sending = true;
 			try {
-				const message = { content: this.newMessage, content_type: 'text' };
-				await axios.post(`/chats/${this.selectedConversation.id}/messages`, message);
+				let message;
+				if (this.imageData) {
+					message = { content: this.imageData, content_type: 'image' };
+				} else {
+					message = { content: this.newMessage, content_type: 'text' };
+				}
+				await axios.post(`/chats/${this.selectedConversation.Chat_Id}/messages`, message);
 				this.newMessage = '';
-				await this.getConversation(this.selectedConversation.id);
-
+				this.imageData = null;
+				this.imageName = '';
+				await this.getConversation(this.selectedConversation.Chat_Id);
 			} catch (e) {
-				this.errormsg = e.response ? e.response.data.message : e.message;
-			} 
+				this.errormsg = e.response ? (e.response.data.message || JSON.stringify(e.response.data)) : e.message;
+			} finally {
+				this.sending = false;
+			}
+		},
+		onImageSelected(e) {
+			const file = e.target.files && e.target.files[0];
+			if (!file) return;
+			this.imageName = file.name;
+			const reader = new FileReader();
+			reader.onload = (ev) => { this.imageData = ev.target.result; };
+			reader.readAsDataURL(file);
+		},
+		removeImage() {
+			this.imageData = null;
+			this.imageName = '';
 		},
 		formatDate(dateStr) {
 			if (!dateStr) return '';
@@ -63,6 +88,9 @@ export default {
 			localStorage.removeItem('authToken');
 			localStorage.removeItem('username');
 			this.$router.push('/login');
+		},
+		ProfileView() {
+			this.$router.push('/profile');
 		}
 	}
 }
@@ -74,6 +102,7 @@ export default {
 			<div class="d-flex align-items-center gap-3">
 				<span>Hello, <strong>{{ myUsername }}</strong></span>
 				<button @click="logout" class="btn btn-sm btn-light">Logout</button>
+				<button @click="ProfileView" class="btn btn-sm btn-light">Profile</button>
 			</div>
 		</header>
 
@@ -89,18 +118,30 @@ export default {
 					<div 
 						v-else 
 						v-for="conv in conversations" 
-						:key="conv.id"
+						:key="conv.Chat_Id"
 						class="p-3 border-bottom list-group-item-action cursor-pointer"
-						:class="{ 'bg-light': selectedConversation && selectedConversation.id === conv.id }"
+						:class="{ 'bg-light': selectedConversation && selectedConversation.Chat_Id === conv.Chat_Id }"
 						@click="selectConversation(conv)"
 					>
-						<div class="d-flex justify-content-between">
-							<strong class="text-truncate">{{ conv.name || conv.other_user }}</strong>
-							<small class="text-muted">{{ formatDate(conv.last_message_timestamp) }}</small>
+					<div class="d-flex align-items-center justify-content-between">
+						<div class="d-flex align-items-center flex-grow-1">
+							<div class="me-3">
+								<img v-if="conv.Photo_url" :src="conv.Photo_url" class="rounded-circle conv-avatar" :alt="conv.Chat_Name" />
+								<div v-else class="conv-avatar conv-avatar-placeholder">{{conv.Chat_Name}}</div>
+							</div>
+							<div class="flex-grow-1">
+								<strong class="text-truncate d-block">{{ conv.Chat_Name }}</strong>
+								<div v-if= "conv.ContentType === 'text'" class="text-truncate text-muted small">{{ conv.LastMessage }}</div>
+								<div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">📷 Image</div>
+								<div v-else class="text-truncate text-muted small">	No messages yet</div>
+							</div>
 						</div>
-						<div class="text-truncate text-muted small">
-							{{ conv.last_message_preview || 'No messages yet' }}
+						<small class="text-muted ms-2">{{ formatDate(conv.LastSentAt) }}</small>
 						</div>
+					</div>
+					<div v-if="!loading && (!conversations || conversations.length === 0)" class="text-center p-3 text-muted">
+						No conversations yet
+						<div v-if="errormsg" class="text-danger small mt-2">{{ errormsg }}</div>
 					</div>
 				</div>
 			</aside>
@@ -112,40 +153,49 @@ export default {
 
 				<div v-else class="d-flex flex-column h-100">
 					<div class="p-3 bg-white border-bottom shadow-sm">
-						<strong>{{ selectedConversation.name || selectedConversation.other_user }}</strong>
+						<strong>{{ selectedConversation.Chat_Name}}</strong>
 					</div>
 
 					<div class="flex-grow-1 overflow-auto p-3 d-flex flex-column gap-2">
 						<div 
 							v-for="msg in chatMessages" 
-							:key="msg.id" 
-							class="d-flex flex-column"
-							:class="msg.sender_name === myUsername ? 'align-items-end' : 'align-items-start'"
+							:key="msg.Message_Id" 
+							class="d-flex flex-column" 
+							:class="msg.Sender === userdId ? 'align-items-end' : 'align-items-start'"
 						>
 							<div 
 								class="p-2 rounded"
-								:class="msg.sender_name === myUsername ? 'bg-primary text-white' : 'bg-white border'"
+								:class="msg.Sender === userdId ? 'bg-primary text-white' : 'bg-white border'"
 								style="max-width: 75%;"
 							>
-								<div>{{ msg.text }}</div>
+								<div v-if="msg.Content_Type === 'text'">{{ msg.Content }}</div>
+								<div v-else-if="msg.Content_Type === 'image'">
+									<img :src="msg.Content" class="message-image rounded" :alt="'Image from ' + msg.Sender" />	</div>
 							</div>
 							<small class="text-muted" style="font-size: 0.75rem;">
-								{{ formatDate(msg.timestamp) }}
+								{{ formatDate(msg.Sent_At) }}
 							</small>
 						</div>
 					</div>
 
 					<div class="p-3 bg-white border-top">
-						<form @submit.prevent="sendMessage" class="d-flex gap-2">
-							<input 
-								v-model="newMessage" 
-								type="text" 
-								class="form-control" 
-								placeholder="Type a message..."
-							>
-							<button type="submit" class="btn btn-primary">Send</button>
-						</form>
-					</div>
+					<form @submit.prevent="sendMessage" class="d-flex gap-2 align-items-center">
+						<input 
+							v-model="newMessage" 
+							type="text" 
+							class="form-control" 
+							placeholder="Type a message..."
+							:disabled="sending"
+						>
+						<input type="file" accept="image/*" @change="onImageSelected" class="form-control form-control-file ms-2" style="max-width:140px;">
+						<button type="button" v-if="imageData" class="btn btn-outline-secondary ms-2" @click="removeImage">Remove Image</button>
+						<button type="submit" class="btn btn-primary ms-2" :disabled="sending || (!newMessage.trim() && !imageData)">
+							{{ sending ? 'Sending...' : 'Send' }}
+						</button>
+					</form>
+					<div v-if="imageData" class="mt-2">
+						<img :src="imageData" class="message-image rounded" :alt="imageName">
+					</div>					<div v-if="errormsg" class="mt-2 alert alert-danger py-1">{{ errormsg }}</div>					</div>
 				</div>
 			</main>
 		</div>
@@ -158,5 +208,22 @@ export default {
 }
 .cursor-pointer:hover {
 	background-color: #f8f9fa;
+}
+.conv-avatar {
+	width: 44px;
+	height: 44px;
+	object-fit: cover;
+	border-radius: 50%;
+}
+.conv-avatar-placeholder {
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: #6c757d;
+	color: #fff;
+	font-weight: 600;
 }
 </style>

@@ -40,4 +40,5 @@ type ChatPreview struct {
 	Photo_url    string `json:"Photo_url"`
 	Last_Message string `json:"LastMessage"`
 	Last_Sent_At string `json:"LastSentAt"`
+	Content_Type string `json:"ContentType"`
 }

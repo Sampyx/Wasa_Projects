@@ -110,11 +110,25 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 	if err := json.NewDecoder(r.Body).Decode(&newMessage); err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
-	} else if len(newMessage.Content) < 1 || len(newMessage.Content) > 1000 {
+	}
+	// Validate content length: text messages must be between 1 and 1000 chars.
+	if len(newMessage.Content) < 1 {
 		http.Error(w, "Message content length is invalid", http.StatusBadRequest)
 		return
 	}
-	if newMessage.Content_Type != "text" && newMessage.Content_Type != "image" {
+	switch newMessage.Content_Type {
+	case "text":
+		if len(newMessage.Content) > 1000 {
+			http.Error(w, "Message content length is invalid", http.StatusBadRequest)
+			return
+		}
+	case "image":
+		// allow larger payloads for images (base64) but cap to a reasonable size (e.g., 5MB base64 ~ 6.7MB raw)
+		if len(newMessage.Content) > 5*1024*1024 {
+			http.Error(w, "Image content too large", http.StatusRequestEntityTooLarge)
+			return
+		}
+	default:
 		http.Error(w, "Unsupported content type", http.StatusBadRequest)
 		return
 	}

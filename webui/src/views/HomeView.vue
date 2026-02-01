@@ -195,7 +195,8 @@ export default {
 					</form>
 					<div v-if="imageData" class="mt-2">
 						<img :src="imageData" class="message-image rounded" :alt="imageName">
-					</div>					<div v-if="errormsg" class="mt-2 alert alert-danger py-1">{{ errormsg }}</div>					</div>
+					</div>
+					</div>
 				</div>
 			</main>
 		</div>

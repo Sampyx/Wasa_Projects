@@ -119,6 +119,7 @@ func (db *appdbimpl) GetMyConversations(userId int64) ([]*struct_types.ChatPrevi
     c.chat_id, 
     u.username AS display_name, 
     u.photo_url AS display_icon, 
+	c.chat_type as type ,
     m.content AS last_message,
     u2.username as sender, 
 	m.content_type AS content_type, 
@@ -140,6 +141,7 @@ SELECT
     c.chat_id, 
     c.chat_name AS display_name, 
     c.group_icon AS display_icon, 
+	c.chat_type as type ,
     m.content AS last_message,
 	u.username as sender, 
 	m.content_type AS content_type,
@@ -169,7 +171,7 @@ ORDER BY last_sent_at DESC;`
 
 	for rows.Next() {
 		var chat struct_types.ChatPreview
-		err := rows.Scan(&chat.Chat_Id, &chat.Chat_Name, &chat.Photo_url, &last_message, &sender, &content_type, &last_sent_at)
+		err := rows.Scan(&chat.Chat_Id, &chat.Chat_Name, &chat.Photo_url, &chat.Chat_Type, &last_message, &sender, &content_type, &last_sent_at)
 		if err != nil {
 			return nil, fmt.Errorf("Database error: %w", err)
 		}

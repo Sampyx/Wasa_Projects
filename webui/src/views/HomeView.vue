@@ -130,9 +130,9 @@ export default {
 								<div v-else class="conv-avatar conv-avatar-placeholder">{{conv.Chat_Name}}</div>
 							</div>
 							<div v-if='conv.Chat_Type === "group"' class="flex-grow-1">
-								<strong class="text-truncate d-block">{{ conv.Sender }}</strong>
-								<div v-if= "conv.ContentType === 'text'" class="text-truncate text-muted small">{{ conv.LastMessage }}</div>
-								<div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">📷 Image</div>
+								<div strong class="text-truncate d-block">{{ conv.Chat_Name }}</div strong>  
+								<div v-if= "conv.ContentType === 'text'" class="text-truncate text-muted small">{{conv.Sender}}:{{conv.LastMessage }}</div>
+								<div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">{{conv.Sender}}: 📷 Image</div>
 								<div v-else class="text-truncate text-muted small">	No messages yet</div>
 							</div>
 							<div v-else class="flex-grow-1">

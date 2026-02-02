@@ -120,6 +120,7 @@ func (db *appdbimpl) GetMyConversations(userId int64) ([]*struct_types.ChatPrevi
     u.username AS display_name, 
     u.photo_url AS display_icon, 
     m.content AS last_message,
+    u2.username as sender, 
 	m.content_type AS content_type, 
     MAX(m.sent_at) AS last_sent_at
 FROM chats c
@@ -127,6 +128,7 @@ JOIN chat_members cm1 ON c.chat_id = cm1.chat_id
 JOIN chat_members cm2 ON c.chat_id = cm2.chat_id
 JOIN users u ON cm2.user_id = u.user_id
 LEFT JOIN messages m ON c.chat_id = m.chat_id
+JOIN users u2 ON u2.user_id = m.sender_id
 WHERE c.chat_type = 'private' 
   AND cm1.user_id = ? 
   AND cm2.user_id <> ? 
@@ -138,12 +140,14 @@ SELECT
     c.chat_id, 
     c.chat_name AS display_name, 
     c.group_icon AS display_icon, 
-    m.content AS last_message, 
+    m.content AS last_message,
+	u.username as sender, 
 	m.content_type AS content_type,
     MAX(m.sent_at) AS last_sent_at
 FROM chats c
 JOIN chat_members cm ON c.chat_id = cm.chat_id
 LEFT JOIN messages m ON c.chat_id = m.chat_id
+JOIN users u ON u.user_id = m.sender_id
 WHERE c.chat_type = 'group' 
   AND cm.user_id = ?  
 GROUP BY c.chat_id
@@ -161,10 +165,11 @@ ORDER BY last_sent_at DESC;`
 	var last_message sql.NullString
 	var last_sent_at sql.NullString
 	var content_type sql.NullString
+	var sender sql.NullString
 
 	for rows.Next() {
 		var chat struct_types.ChatPreview
-		err := rows.Scan(&chat.Chat_Id, &chat.Chat_Name, &chat.Photo_url, &last_message, &content_type, &last_sent_at)
+		err := rows.Scan(&chat.Chat_Id, &chat.Chat_Name, &chat.Photo_url, &last_message, &sender, &content_type, &last_sent_at)
 		if err != nil {
 			return nil, fmt.Errorf("Database error: %w", err)
 		}
@@ -172,6 +177,7 @@ ORDER BY last_sent_at DESC;`
 			chat.Last_Message = last_message.String
 			chat.Last_Sent_At = last_sent_at.String
 			chat.Content_Type = content_type.String
+			chat.Sender = sender.String
 		}
 
 		chats = append(chats, &chat)

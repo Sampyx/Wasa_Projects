@@ -123,7 +123,6 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 			return
 		}
 	case "image":
-		// allow larger payloads for images (base64) but cap to a reasonable size (e.g., 5MB base64 ~ 6.7MB raw)
 		if len(newMessage.Content) > 5*1024*1024 {
 			http.Error(w, "Image content too large", http.StatusRequestEntityTooLarge)
 			return

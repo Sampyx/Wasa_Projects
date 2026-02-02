@@ -129,7 +129,13 @@ export default {
 								<img v-if="conv.Photo_url" :src="conv.Photo_url" class="rounded-circle conv-avatar" :alt="conv.Chat_Name" />
 								<div v-else class="conv-avatar conv-avatar-placeholder">{{conv.Chat_Name}}</div>
 							</div>
-							<div class="flex-grow-1">
+							<div v-if='conv.Chat_Type === "group"' class="flex-grow-1">
+								<strong class="text-truncate d-block">{{ conv.Sender }}</strong>
+								<div v-if= "conv.ContentType === 'text'" class="text-truncate text-muted small">{{ conv.LastMessage }}</div>
+								<div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">📷 Image</div>
+								<div v-else class="text-truncate text-muted small">	No messages yet</div>
+							</div>
+							<div v-else class="flex-grow-1">
 								<strong class="text-truncate d-block">{{ conv.Chat_Name }}</strong>
 								<div v-if= "conv.ContentType === 'text'" class="text-truncate text-muted small">{{ conv.LastMessage }}</div>
 								<div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">📷 Image</div>
@@ -161,11 +167,11 @@ export default {
 							v-for="msg in chatMessages" 
 							:key="msg.Message_Id" 
 							class="d-flex flex-column" 
-							:class="msg.Sender === userdId ? 'align-items-end' : 'align-items-start'"
+							:class="msg.Sender === myUsername || msg.Sender === userdId ? 'align-items-end' : 'align-items-start'"
 						>
 							<div 
 								class="p-2 rounded"
-								:class="msg.Sender === userdId ? 'bg-primary text-white' : 'bg-white border'"
+								:class="msg.Sender === myUsername || msg.Sender === userId ? 'bg-primary text-white' : 'bg-white border'"
 								style="max-width: 75%;"
 							>
 								<div v-if="msg.Content_Type === 'text'">{{ msg.Content }}</div>

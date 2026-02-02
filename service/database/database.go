@@ -116,7 +116,7 @@ func New(db *sql.DB) (AppDatabase, error) {
 			`CREATE TABLE IF NOT EXISTS messages (
 		message_id INTEGER PRIMARY KEY AUTOINCREMENT,
 		chat_id INTEGER NOT NULL,
-		sender_id INTEGER NOT NULL,
+		sender STRING NOT NULL,
 		content TEXT NOT NULL,
 		content_type TEXT NOT NULL CHECK(content_type IN ('text', 'image')),
 		sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,

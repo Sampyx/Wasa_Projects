@@ -10,12 +10,30 @@ export default {
 			conversations: [],
 			selectedConversation: null,
 			chatMessages: [],
-			newMessage: '',			
+			newMessage: '',
 			imageData: null,
 			imageName: '',
-			sending: false,			
-			myUsername: localStorage.getItem('username') ,
-			userdId: localStorage.getItem('authToken')
+			sending: false,
+			myUsername: localStorage.getItem('username'),
+			myUserId: localStorage.getItem('authToken'),
+			// search / group UI
+			searchQuery: '',
+			searching: false,
+			searchResults: [],
+			showGroupModal: false,
+			selectedForGroup: [],
+			searchTimer: null,
+			searchDebounceMs: 350,
+			groupName: '',
+			groupPhoto: '',
+			groupPhotoFile: null,
+			searchError: null,
+			groupSearchQuery: '',
+			groupSearching: false,
+			groupSearchResults: [],
+			groupSearchTimer: null,
+			createGroupError: null,
+			createGroupSuccess: null,
 		}
 	},
 	async mounted() {
@@ -32,6 +50,133 @@ export default {
 			} finally {
 				this.loading = false;
 			}
+		},
+		openGroupModal() {
+			this.showGroupModal = true;
+			this.selectedForGroup = [];
+			this.groupName = '';
+			this.groupPhoto = '';
+			this.groupSearchQuery = '';
+			this.groupSearchResults = [];
+			this.createGroupError = null;
+		},
+		closeGroupModal() {
+			this.showGroupModal = false;
+			if (this.groupSearchTimer) {
+				clearTimeout(this.groupSearchTimer);
+				this.groupSearchTimer = null;
+			}
+		},
+		async doSearch() {
+			if (!this.searchQuery || this.searchQuery.trim().length < 1) return;
+			this.searching = true;
+			this.searchError = null;
+			try {
+				const resp = await axios.get(`/search/users?query=${encodeURIComponent(this.searchQuery.trim())}`);
+				this.searchResults = resp.data || [];
+			} catch (e) {
+				console.error('Search users failed', e);
+				this.searchError = e.response ? (e.response.data || e.response.statusText) : e.message;
+			} finally {
+				this.searching = false;
+			}
+		},
+		async doGroupSearch() {
+			if (!this.groupSearchQuery || this.groupSearchQuery.trim().length < 1) return;
+			this.groupSearching = true;
+			try {
+				const resp = await axios.get(`/search/users?query=${encodeURIComponent(this.groupSearchQuery.trim())}`);
+				this.groupSearchResults = resp.data || [];
+			} catch (e) {
+				console.error('Group search failed', e);
+			} finally {
+				this.groupSearching = false;
+			}
+		},
+		scheduleGroupSearch() {
+			if (!this.groupSearchQuery || this.groupSearchQuery.trim().length === 0) {
+				this.groupSearchResults = [];
+				if (this.groupSearchTimer) {
+					clearTimeout(this.groupSearchTimer);
+					this.groupSearchTimer = null;
+				}
+			} else {
+				if (this.groupSearchTimer) {
+					clearTimeout(this.groupSearchTimer);
+				}
+				this.groupSearchTimer = setTimeout(() => {
+					this.doGroupSearch();
+					this.groupSearchTimer = null;
+				}, this.searchDebounceMs);
+			}
+		},
+		// Debounced auto-search: call this on input
+		scheduleSearch() {
+			// if cleared, reset results
+			if (!this.searchQuery || this.searchQuery.trim().length === 0) {
+				this.searchResults = [];
+				this.cancelScheduledSearch();
+			} else {
+				this.cancelScheduledSearch();
+				this.searchTimer = setTimeout(() => {
+					this.doSearch();
+					this.searchTimer = null;
+				}, this.searchDebounceMs);
+			}
+		},
+		cancelScheduledSearch() {
+			if (this.searchTimer) {
+				clearTimeout(this.searchTimer);
+				this.searchTimer = null;
+			}
+		},
+		async startPrivateChat(userId) {
+			try {
+				const resp = await axios.post('/chats', { user_id: userId });
+				await this.getConversations();
+				const newChat = resp.data;
+				this.selectedConversation = newChat;
+				this.searchQuery = '';
+				this.searchResults = [];
+				await this.getConversation(newChat.Chat_Id);
+			} catch (e) {
+				console.error('Start chat failed', e);
+				this.searchError = e.response ? (e.response.data || e.response.statusText) : e.message;
+			}
+		},
+		async createGroup() {
+			this.createGroupError = null;
+			this.createGroupSuccess = null;
+			if (!this.groupName || this.groupName.trim().length < 1) {
+				this.createGroupError = 'Group name is required';
+				return;
+			}
+			if (this.selectedForGroup.length < 1) {
+				this.createGroupError = 'Select at least one member';
+				return;
+			}
+			try {
+				const members = [Number(this.myUserId), ...this.selectedForGroup.map(id => Number(id))];
+				const payload = { name: this.groupName.trim(), members: members, group_icon: this.groupPhoto };
+				const resp = await axios.post('/groups', payload);
+				this.createGroupSuccess = 'Group created';
+				this.showGroupModal = false;
+				await this.getConversations();
+				const groupChat = resp.data;
+				this.selectedConversation = groupChat;
+				await this.getConversation(groupChat.Chat_Id );
+			} catch (e) {
+				console.error('Create group failed', e);
+				this.createGroupError = e.response ? (e.response.data || e.response.statusText) : e.message;
+			}
+		},
+		onGroupPhotoSelected(e) {
+			const file = e.target.files && e.target.files[0];
+			if (!file) return;
+			this.groupPhotoFile = file.name;
+			const reader = new FileReader();
+			reader.onload = (ev) => { this.groupPhoto = ev.target.result; };
+			reader.readAsDataURL(file);
 		},
 		async selectConversation(conv) {
 			this.selectedConversation = conv;
@@ -61,6 +206,7 @@ export default {
 				this.imageData = null;
 				this.imageName = '';
 				await this.getConversation(this.selectedConversation.Chat_Id);
+				await this.getConversations();
 			} catch (e) {
 				this.errormsg = e.response ? (e.response.data.message || JSON.stringify(e.response.data)) : e.message;
 			} finally {
@@ -108,8 +254,32 @@ export default {
 
 		<div class="flex-grow-1 d-flex overflow-hidden">
 			<aside class="col-md-4 col-lg-3 border-end bg-white d-flex flex-column">
-				<div class="p-3 border-bottom">
-					<h5 class="m-0">Chats</h5>
+		<div class="p-3 border-bottom">
+					<div class="d-flex justify-content-between align-items-center mb-2">
+						<h5 class="m-0">Chats</h5>
+						<button class="btn btn-sm btn-primary" @click="openGroupModal">New</button>
+					</div>
+					<div>
+						<input type="search" class="form-control form-control-sm" placeholder="Search users" v-model="searchQuery" @input="scheduleSearch" @keyup.enter="doSearch" :disabled="searching">
+					</div>
+					<!-- Search Results - shown directly under search bar -->
+					<div v-if="searchQuery.trim().length > 0" class="mt-2 border rounded bg-light" style="max-height: 300px; overflow-y: auto;">
+						<div v-if="searching" class="text-center p-2"><small>Searching...</small></div>
+						<div v-if="searchError" class="text-danger small p-2">{{ searchError }}</div>
+						<ul class="list-group list-group-flush" v-if="!searching && searchResults.length > 0">
+							<li class="list-group-item d-flex align-items-center" v-for="u in searchResults" :key="u.User_Id" style="font-size: 0.9rem;">
+								<div class="me-2">
+									<img v-if="u.Photo_url" :src="u.Photo_url" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;" />
+									<div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;font-size:0.7rem;">{{ u.Username.slice(0,2).toUpperCase() }}</div>
+								</div>
+								<div class="flex-grow-1">
+									<div>{{ u.Username }}</div>
+								</div>
+								<button class="btn btn-xs btn-sm btn-outline-primary" @click="startPrivateChat(u.User_Id)" style="padding: 2px 8px; font-size: 0.75rem;">Start</button>
+							</li>
+						</ul>
+						<div v-if="!searching && searchResults.length === 0" class="text-center text-muted p-2" style="font-size: 0.85rem;">No users found</div>
+					</div>
 				</div>
 				<div class="overflow-auto flex-grow-1">
 					<div v-if="loading" class="text-center p-3">
@@ -167,11 +337,11 @@ export default {
 							v-for="msg in chatMessages" 
 							:key="msg.Message_Id" 
 							class="d-flex flex-column" 
-							:class="msg.Sender === myUsername || msg.Sender === userdId ? 'align-items-end' : 'align-items-start'"
+							:class="msg.Sender === myUsername || msg.Sender === myUserId ? 'align-items-end' : 'align-items-start'"
 						>
 							<div 
 								class="p-2 rounded"
-								:class="msg.Sender === myUsername || msg.Sender === userId ? 'bg-primary text-white' : 'bg-white border'"
+								:class="msg.Sender === myUsername || msg.Sender === myUserId ? 'bg-primary text-white' : 'bg-white border'"
 								style="max-width: 75%;"
 							>
 								<div v-if="msg.Content_Type === 'text'">{{ msg.Content }}</div>
@@ -206,6 +376,68 @@ export default {
 				</div>
 			</main>
 		</div>
+
+		<!-- New Group Modal -->
+		<div v-if="showGroupModal" class="modal-backdrop" @click.self="closeGroupModal">
+			<div class="modal-dialog modal-search p-3" style="max-width: 520px;">
+				<h5 class="mb-3">New Group</h5>
+				
+				<!-- Group Name -->
+				<div class="mb-3">
+					<label class="form-label small">Group Name</label>
+					<input type="text" class="form-control form-control-sm" v-model="groupName" placeholder="Enter group name">
+				</div>
+				
+				<!-- Group Photo -->
+				<div class="mb-3">
+					<label class="form-label small">Group Photo</label>
+					<input type="file" accept="image/*" @change="onGroupPhotoSelected" class="form-control form-control-sm">
+					<div v-if="groupPhoto" class="mt-2">
+						<img :src="groupPhoto" class="rounded" style="max-width: 100px; max-height: 100px; object-fit: cover;" :alt="groupPhotoFile">
+					</div>
+				</div>
+				
+				<!-- Search Users to Add -->
+				<div class="mb-3">
+					<label class="form-label small">Add Members</label>
+					<input type="text" class="form-control form-control-sm" v-model="groupSearchQuery" placeholder="Search for users" @input="scheduleGroupSearch" @keyup.enter="doGroupSearch">
+				</div>
+				
+				<!-- Group Search Results -->
+				<div v-if="groupSearchQuery.trim().length > 0" class="mb-3 border rounded bg-light" style="max-height: 250px; overflow-y: auto;">
+					<div v-if="groupSearching" class="text-center p-2"><small>Searching...</small></div>
+					<ul class="list-group list-group-flush" v-if="!groupSearching && groupSearchResults.length > 0">
+						<li class="list-group-item d-flex align-items-center" v-for="u in groupSearchResults" :key="u.User_Id">
+							<div class="me-2">
+								<img v-if="u.Photo_url" :src="u.Photo_url" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;" />
+								<div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;font-size:0.7rem;">{{ u.Username.slice(0,2).toUpperCase() }}</div>
+							</div>
+							<div class="flex-grow-1">
+								<div>{{ u.Username }}</div>
+							</div>
+							<input type="checkbox" :value="u.User_Id" v-model="selectedForGroup" class="form-check-input">
+						</li>
+					</ul>
+					<div v-if="!groupSearching && groupSearchResults.length === 0" class="text-center text-muted p-2" style="font-size: 0.85rem;">No users found</div>
+				</div>
+				
+				<!-- Selected Members -->
+				<div v-if="selectedForGroup.length > 0" class="mb-3">
+					<small class="text-muted">Selected members: <strong>{{ selectedForGroup.length }}</strong></small>
+				</div>
+				
+				<!-- Error Message -->
+				<div v-if="createGroupError" class="alert alert-danger alert-sm mb-3" role="alert">
+					{{ createGroupError }}
+				</div>
+				
+				<!-- Buttons -->
+				<div class="d-flex justify-content-end gap-2">
+					<button class="btn btn-sm btn-secondary" @click="closeGroupModal">Close</button>
+					<button class="btn btn-sm btn-primary" :disabled="!groupName.trim() || selectedForGroup.length < 1" @click="createGroup">Create Group</button>
+				</div>
+			</div>
+		</div>
 	</div>
 </template>
 
@@ -233,4 +465,34 @@ export default {
 	color: #fff;
 	font-weight: 600;
 }
+.message-image {
+	max-width: 60%;
+	height: auto;
+	border-radius: 8px;
+}
+.msg-status {
+	font-size: 0.9rem;
+}
+
+.modal-backdrop {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background: rgba(0,0,0,0.35);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 2000;
+	pointer-events: auto;
+}
+.modal-search {
+	background: #fff;
+	border-radius: 6px;
+	max-width: 520px;
+	width: 100%;
+	pointer-events: auto;
+}
+
 </style>

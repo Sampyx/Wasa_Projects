@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -329,7 +328,7 @@ func (rt *_router) searchUsers(w http.ResponseWriter, r *http.Request, ps httpro
 	}
 
 	queryValues := r.URL.Query()
-	searchQuery := strings.ToLower(queryValues.Get("query"))
+	searchQuery := (queryValues.Get("query"))
 	print(searchQuery)
 	if len(searchQuery) < 1 || len(searchQuery) > 40 {
 		// w.WriteHeader(http.StatusBadRequest)

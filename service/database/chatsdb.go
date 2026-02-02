@@ -129,10 +129,10 @@ JOIN chat_members cm1 ON c.chat_id = cm1.chat_id
 JOIN chat_members cm2 ON c.chat_id = cm2.chat_id
 JOIN users u ON cm2.user_id = u.user_id
 LEFT JOIN messages m ON c.chat_id = m.chat_id
-JOIN users u2 ON u2.user_id = m.sender_id
+LEFT JOIN users u2 ON u2.user_id = m.sender_id
 WHERE c.chat_type = 'private' 
   AND cm1.user_id = ? 
-  AND cm2.user_id <> ? 
+  AND cm2.user_id <> ?
 GROUP BY c.chat_id
 
 UNION ALL
@@ -149,7 +149,7 @@ SELECT
 FROM chats c
 JOIN chat_members cm ON c.chat_id = cm.chat_id
 LEFT JOIN messages m ON c.chat_id = m.chat_id
-JOIN users u ON u.user_id = m.sender_id
+LEFT JOIN users u ON u.user_id = m.sender_id
 WHERE c.chat_type = 'group' 
   AND cm.user_id = ?  
 GROUP BY c.chat_id

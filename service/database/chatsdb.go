@@ -212,7 +212,7 @@ func (db *appdbimpl) GetConversation(chatId int64) ([]*struct_types.Message, err
 			Sent_At:      message.Sent_At,
 			Status:       message.Status,
 		})
-		reactions, err := db.GetMessageReactions(message.Message_Id, chatId)
+		reactions, err := db.GetMessageReactions(message.Message_Id)
 		if err != nil {
 			return nil, err
 		}

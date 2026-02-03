@@ -1,7 +1,12 @@
 package database
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
+	"strconv"
+
+	"github.com/Sampyx/Wasa_Projects/service/struct_types"
 )
 
 func (db *appdbimpl) SendMessage(chatId, senderId int64, content, contentType string) (int64, error) {
@@ -9,7 +14,20 @@ func (db *appdbimpl) SendMessage(chatId, senderId int64, content, contentType st
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
 	}
-
+	members, err := db.GetGroupMembers(chatId)
+	if err != nil {
+		return 0, fmt.Errorf("Database error: %w", err)
+	}
+	isMember := false
+	for _, member := range members {
+		if member.User_Id == senderId {
+			isMember = true
+			break
+		}
+	}
+	if !isMember {
+		return 0, fmt.Errorf("User is not a member of the chat")
+	}
 	// change to sender instead of senderId
 	result, err := db.c.Exec("INSERT INTO messages (chat_id, sender_id, content, content_type, status) VALUES (?, ?, ?, ?, ?)", chatId, user.Username, content, contentType, "sent")
 	if err != nil {
@@ -23,8 +41,30 @@ func (db *appdbimpl) SendMessage(chatId, senderId int64, content, contentType st
 }
 
 func (db *appdbimpl) DeleteMessage(messageId, chatId int64) error {
-	_, err := db.c.Exec("DELETE FROM messages WHERE message_id = ? AND chat_id = ?", messageId, chatId)
+	msg, err := db.GetMessageById(messageId)
 	if err != nil {
+		return fmt.Errorf("Database error: %w", err)
+	}
+	members, err := db.GetGroupMembers(chatId)
+	if err != nil {
+		return fmt.Errorf("Database error: %w", err)
+	}
+	isMember := false
+	// i need to remove this after testing
+	user_id, err := strconv.ParseInt(msg.Sender, 10, 64)
+	if err != nil {
+	}
+	for _, member := range members {
+		if member.Username == msg.Sender || member.User_Id == user_id {
+			isMember = true
+			break
+		}
+	}
+	if !isMember {
+		return fmt.Errorf("User is not a member of the chat")
+	}
+	_, err2 := db.c.Exec("DELETE FROM messages WHERE message_id = ? AND chat_id = ?", messageId, chatId)
+	if err2 != nil {
 		return fmt.Errorf("Database error: %w", err)
 	}
 	return nil
@@ -50,4 +90,16 @@ func (db *appdbimpl) ForwardMessage(messageId, sourceChatId, destChatId, senderI
 	}
 
 	return newMessageId, nil
+}
+func (db *appdbimpl) GetMessageById(messageId int64) (*struct_types.Message, error) {
+	var message struct_types.Message
+	err := db.c.QueryRow("SELECT message_id, chat_id, sender_id, content, content_type, sent_at, status FROM messages WHERE message_id = ?", messageId).
+		Scan(&message.Message_Id, &message.Chat_Id, &message.Sender, &message.Content, &message.Content_Type, &message.Sent_At, &message.Status)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("Not found") // Message not found
+		}
+		return nil, fmt.Errorf("Database error: %w", err)
+	}
+	return &message, nil
 }

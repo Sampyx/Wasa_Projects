@@ -6,6 +6,23 @@ import (
 	"github.com/Sampyx/Wasa_Projects/service/struct_types"
 )
 
+func (db *appdbimpl) GetGroupMembers(chatId int64) ([]*struct_types.User, error) {
+	rows, err := db.c.Query("SELECT u.user_id, u.username, u.photo_url FROM users u JOIN chat_members cm ON u.user_id = cm.user_id WHERE cm.chat_id = ?", chatId)
+	if err != nil {
+		return nil, fmt.Errorf("Database error: %w", err)
+	}
+
+	var members []*struct_types.User
+	for rows.Next() {
+		var user struct_types.User
+		if err := rows.Scan(&user.User_Id, &user.Username, &user.Photo_url); err != nil {
+			return nil, fmt.Errorf("Database error: %w", err)
+		}
+		members = append(members, &user)
+	}
+	return members, nil
+}
+
 func (db *appdbimpl) CreateGroup(name, photo_url string, memberIds []int64) (*struct_types.Chat, error) {
 	chat, err := db.c.Exec("INSERT INTO chats (chat_type, chat_name, group_icon, created_at) VALUES (?, ?, ?, datetime('now'))", "group", name, photo_url)
 	if err != nil {

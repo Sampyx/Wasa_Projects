@@ -18,21 +18,21 @@
           <div class="mb-3">
             <label class="form-label">Username</label>
             <div class="input-group">
-              <input type="text" class="form-control" v-model="usernameInput" :disabled="savingName">
+              <input v-model="usernameInput" type="text" class="form-control" :disabled="savingName">
               <button class="btn btn-primary" :disabled="savingName || !usernameValid" @click="saveUsername">{{ savingName ? 'Saving...' : 'Save' }}</button>
             </div>
-            <div class="form-text text-danger" v-if="nameError">{{ nameError }}</div>
-            <div class="form-text text-success" v-if="nameSuccess">{{ nameSuccess }}</div>
+            <div v-if="nameError" class="form-text text-danger">{{ nameError }}</div>
+            <div v-if="nameSuccess" class="form-text text-success">{{ nameSuccess }}</div>
           </div>
 
           <div class="mb-3">
             <label class="form-label">Photo</label>
             <div class="d-flex gap-2 align-items-center">
-              <input type="file" accept="image/*" @change="onPhotoSelected" class="form-control form-control-file">
-              <button class="btn btn-outline-primary" @click="savePhoto" :disabled="savingPhoto || !photoPreview">{{ savingPhoto ? 'Saving...' : 'Save Photo' }}</button>
+              <input type="file" accept="image/*" class="form-control form-control-file" @change="onPhotoSelected">
+              <button class="btn btn-outline-primary" :disabled="savingPhoto || !photoPreview" @click="savePhoto">{{ savingPhoto ? 'Saving...' : 'Save Photo' }}</button>
             </div>
-            <div class="form-text text-danger" v-if="photoError">{{ photoError }}</div>
-            <div class="form-text text-success" v-if="photoSuccess">{{ photoSuccess }}</div>
+            <div v-if="photoError" class="form-text text-danger">{{ photoError }}</div>
+            <div v-if="photoSuccess" class="form-text text-success">{{ photoSuccess }}</div>
             <div v-if="photoPreview && photoPreview.startsWith('data:')" class="form-text mt-2">Preview is a local image (will be uploaded as Data URL).</div>
           </div>
 

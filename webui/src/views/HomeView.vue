@@ -242,203 +242,204 @@ export default {
 }
 </script>
 <template>
-	<div class="container-fluid vh-100 d-flex flex-column p-0">
-		<header class="bg-primary text-white p-3 d-flex justify-content-between align-items-center">
-			<h4 class="m-0">WASAText</h4>
-			<div class="d-flex align-items-center gap-3">
-				<span>Hello, <strong>{{ myUsername }}</strong></span>
-				<button @click="logout" class="btn btn-sm btn-light">Logout</button>
-				<button @click="ProfileView" class="btn btn-sm btn-light">Profile</button>
-			</div>
-		</header>
+  <div class="container-fluid vh-100 d-flex flex-column p-0">
+    <header class="bg-primary text-white p-3 d-flex justify-content-between align-items-center">
+      <h4 class="m-0">WASAText</h4>
+      <div class="d-flex align-items-center gap-3">
+        <span>Hello, <strong>{{ myUsername }}</strong></span>
+        <button class="btn btn-sm btn-light" @click="logout">Logout</button>
+        <button class="btn btn-sm btn-light" @click="ProfileView">Profile</button>
+      </div>
+    </header>
 
-		<div class="flex-grow-1 d-flex overflow-hidden">
-			<aside class="col-md-4 col-lg-3 border-end bg-white d-flex flex-column">
-		<div class="p-3 border-bottom">
-					<div class="d-flex justify-content-between align-items-center mb-2">
-						<h5 class="m-0">Chats</h5>
-						<button class="btn btn-sm btn-primary" @click="openGroupModal">New</button>
-					</div>
-					<div>
-						<input type="search" class="form-control form-control-sm" placeholder="Search users" v-model="searchQuery" @input="scheduleSearch" @keyup.enter="doSearch" :disabled="searching">
-					</div>
-					<!-- Search Results - shown directly under search bar -->
-					<div v-if="searchQuery.trim().length > 0" class="mt-2 border rounded bg-light" style="max-height: 300px; overflow-y: auto;">
-						<div v-if="searching" class="text-center p-2"><small>Searching...</small></div>
-						<div v-if="searchError" class="text-danger small p-2">{{ searchError }}</div>
-						<ul class="list-group list-group-flush" v-if="!searching && searchResults.length > 0">
-							<li class="list-group-item d-flex align-items-center" v-for="u in searchResults" :key="u.User_Id" style="font-size: 0.9rem;">
-								<div class="me-2">
-									<img v-if="u.Photo_url" :src="u.Photo_url" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;" />
-									<div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;font-size:0.7rem;">{{ u.Username.slice(0,2).toUpperCase() }}</div>
-								</div>
-								<div class="flex-grow-1">
-									<div>{{ u.Username }}</div>
-								</div>
-								<button class="btn btn-xs btn-sm btn-outline-primary" @click="startPrivateChat(u.User_Id)" style="padding: 2px 8px; font-size: 0.75rem;">Start</button>
-							</li>
-						</ul>
-						<div v-if="!searching && searchResults.length === 0" class="text-center text-muted p-2" style="font-size: 0.85rem;">No users found</div>
-					</div>
-				</div>
-				<div class="overflow-auto flex-grow-1">
-					<div v-if="loading" class="text-center p-3">
-						<LoadingSpinner />
-					</div>
-					<div 
-						v-else 
-						v-for="conv in conversations" 
-						:key="conv.Chat_Id"
-						class="p-3 border-bottom list-group-item-action cursor-pointer"
-						:class="{ 'bg-light': selectedConversation && selectedConversation.Chat_Id === conv.Chat_Id }"
-						@click="selectConversation(conv)"
-					>
-					<div class="d-flex align-items-center justify-content-between">
-						<div class="d-flex align-items-center flex-grow-1">
-							<div class="me-3">
-								<img v-if="conv.Photo_url" :src="conv.Photo_url" class="rounded-circle conv-avatar" :alt="conv.Chat_Name" />
-								<div v-else class="conv-avatar conv-avatar-placeholder">{{conv.Chat_Name}}</div>
-							</div>
-							<div v-if='conv.Chat_Type === "group"' class="flex-grow-1">
-								<div strong class="text-truncate d-block">{{ conv.Chat_Name }}</div strong>  
-								<div v-if= "conv.ContentType === 'text'" class="text-truncate text-muted small">{{conv.Sender}}:{{conv.LastMessage }}</div>
-								<div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">{{conv.Sender}}: 📷 Image</div>
-								<div v-else class="text-truncate text-muted small">	No messages yet</div>
-							</div>
-							<div v-else class="flex-grow-1">
-								<strong class="text-truncate d-block">{{ conv.Chat_Name }}</strong>
-								<div v-if= "conv.ContentType === 'text'" class="text-truncate text-muted small">{{ conv.LastMessage }}</div>
-								<div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">📷 Image</div>
-								<div v-else class="text-truncate text-muted small">	No messages yet</div>
-							</div>
-						</div>
-						<small class="text-muted ms-2">{{ formatDate(conv.LastSentAt) }}</small>
-						</div>
-					</div>
-					<div v-if="!loading && (!conversations || conversations.length === 0)" class="text-center p-3 text-muted">
-						No conversations yet
-						<div v-if="errormsg" class="text-danger small mt-2">{{ errormsg }}</div>
-					</div>
-				</div>
-			</aside>
+    <div class="flex-grow-1 d-flex overflow-hidden">
+      <aside class="col-md-4 col-lg-3 border-end bg-white d-flex flex-column">
+        <div class="p-3 border-bottom">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="m-0">Chats</h5>
+            <button class="btn btn-sm btn-primary" @click="openGroupModal">New</button>
+          </div>
+          <div>
+            <input v-model="searchQuery" type="search" class="form-control form-control-sm" placeholder="Search users" :disabled="searching" @input="scheduleSearch" @keyup.enter="doSearch">
+          </div>
+          <!-- Search Results - shown directly under search bar -->
+          <div v-if="searchQuery.trim().length > 0" class="mt-2 border rounded bg-light" style="max-height: 300px; overflow-y: auto;">
+            <div v-if="searching" class="text-center p-2"><small>Searching...</small></div>
+            <div v-if="searchError" class="text-danger small p-2">{{ searchError }}</div>
+            <ul v-if="!searching && searchResults.length > 0" class="list-group list-group-flush">
+              <li v-for="u in searchResults" :key="u.User_Id" class="list-group-item d-flex align-items-center" style="font-size: 0.9rem;">
+                <div class="me-2">
+                  <img v-if="u.Photo_url" :src="u.Photo_url" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;">
+                  <div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;font-size:0.7rem;">{{ u.Username.slice(0,2).toUpperCase() }}</div>
+                </div>
+                <div class="flex-grow-1">
+                  <div>{{ u.Username }}</div>
+                </div>
+                <button class="btn btn-xs btn-sm btn-outline-primary" style="padding: 2px 8px; font-size: 0.75rem;" @click="startPrivateChat(u.User_Id)">Start</button>
+              </li>
+            </ul>
+            <div v-if="!searching && searchResults.length === 0" class="text-center text-muted p-2" style="font-size: 0.85rem;">No users found</div>
+          </div>
+        </div>
+        <div class="overflow-auto flex-grow-1">
+          <div v-if="loading" class="text-center p-3">
+            <LoadingSpinner />
+          </div>
+          <div 
+            v-for="conv in conversations" 
+            v-else 
+            :key="conv.Chat_Id"
+            class="p-3 border-bottom list-group-item-action cursor-pointer"
+            :class="{ 'bg-light': selectedConversation && selectedConversation.Chat_Id === conv.Chat_Id }"
+            @click="selectConversation(conv)"
+          >
+            <div class="d-flex align-items-center justify-content-between">
+              <div class="d-flex align-items-center flex-grow-1">
+                <div class="me-3">
+                  <img v-if="conv.Photo_url" :src="conv.Photo_url" class="rounded-circle conv-avatar" :alt="conv.Chat_Name">
+                  <div v-else class="conv-avatar conv-avatar-placeholder">{{ conv.Chat_Name }}</div>
+                </div>
+                <div v-if="conv.Chat_Type === &quot;group&quot;" class="flex-grow-1">
+                  <div strong class="text-truncate d-block">{{ conv.Chat_Name }}</div strong>  
+                  <div v-if="conv.ContentType === 'text'" class="text-truncate text-muted small">{{ conv.Sender }}:{{ conv.LastMessage }}</div>
+                  <div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">{{ conv.Sender }}: 📷 Image</div>
+                  <div v-else class="text-truncate text-muted small">	No messages yet</div>
+                </div>
+                <div v-else class="flex-grow-1">
+                  <strong class="text-truncate d-block">{{ conv.Chat_Name }}</strong>
+                  <div v-if="conv.ContentType === 'text'" class="text-truncate text-muted small">{{ conv.LastMessage }}</div>
+                  <div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">📷 Image</div>
+                  <div v-else class="text-truncate text-muted small">	No messages yet</div>
+                </div>
+              </div>
+              <small class="text-muted ms-2">{{ formatDate(conv.LastSentAt) }}</small>
+            </div>
+          </div>
+          <div v-if="!loading && (!conversations || conversations.length === 0)" class="text-center p-3 text-muted">
+            No conversations yet
+            <div v-if="errormsg" class="text-danger small mt-2">{{ errormsg }}</div>
+          </div>
+        </div>
+      </aside>
 
-			<main class="col-md-8 col-lg-9 d-flex flex-column bg-light">
-				<div v-if="!selectedConversation" class="d-flex flex-grow-1 justify-content-center align-items-center text-muted">
-					<p>Select a conversation to start chatting</p>
-				</div>
+      <main class="col-md-8 col-lg-9 d-flex flex-column bg-light">
+        <div v-if="!selectedConversation" class="d-flex flex-grow-1 justify-content-center align-items-center text-muted">
+          <p>Select a conversation to start chatting</p>
+        </div>
 
-				<div v-else class="d-flex flex-column h-100">
-					<div class="p-3 bg-white border-bottom shadow-sm">
-						<strong>{{ selectedConversation.Chat_Name}}</strong>
-					</div>
+        <div v-else class="d-flex flex-column h-100">
+          <div class="p-3 bg-white border-bottom shadow-sm">
+            <strong>{{ selectedConversation.Chat_Name }}</strong>
+          </div>
 
-					<div class="flex-grow-1 overflow-auto p-3 d-flex flex-column gap-2">
-						<div 
-							v-for="msg in chatMessages" 
-							:key="msg.Message_Id" 
-							class="d-flex flex-column" 
-							:class="msg.Sender === myUsername || msg.Sender === myUserId ? 'align-items-end' : 'align-items-start'"
-						>
-							<div 
-								class="p-2 rounded"
-								:class="msg.Sender === myUsername || msg.Sender === myUserId ? 'bg-primary text-white' : 'bg-white border'"
-								style="max-width: 75%;"
-							>
-								<div v-if="msg.Content_Type === 'text'">{{ msg.Content }}</div>
-								<div v-else-if="msg.Content_Type === 'image'">
-									<img :src="msg.Content" class="message-image rounded" :alt="'Image from ' + msg.Sender" />	</div>
-							</div>
-							<small class="text-muted" style="font-size: 0.75rem;">
-								{{ formatDate(msg.Sent_At) }}
-							</small>
-						</div>
-					</div>
+          <div class="flex-grow-1 overflow-auto p-3 d-flex flex-column gap-2">
+            <div 
+              v-for="msg in chatMessages" 
+              :key="msg.Message_Id" 
+              class="d-flex flex-column" 
+              :class="msg.Sender === myUsername || msg.Sender === myUserId ? 'align-items-end' : 'align-items-start'"
+            >
+              <div 
+                class="p-2 rounded"
+                :class="msg.Sender === myUsername || msg.Sender === myUserId ? 'bg-primary text-white' : 'bg-white border'"
+                style="max-width: 75%;"
+              >
+                <div v-if="msg.Content_Type === 'text'">{{ msg.Content }}</div>
+                <div v-else-if="msg.Content_Type === 'image'">
+                  <img :src="msg.Content" class="message-image rounded" :alt="'Image from ' + msg.Sender">
+                </div>
+              </div>
+              <small class="text-muted" style="font-size: 0.75rem;">
+                {{ formatDate(msg.Sent_At) }}
+              </small>
+            </div>
+          </div>
 
-					<div class="p-3 bg-white border-top">
-					<form @submit.prevent="sendMessage" class="d-flex gap-2 align-items-center">
-						<input 
-							v-model="newMessage" 
-							type="text" 
-							class="form-control" 
-							placeholder="Type a message..."
-							:disabled="sending"
-						>
-						<input type="file" accept="image/*" @change="onImageSelected" class="form-control form-control-file ms-2" style="max-width:140px;">
-						<button type="button" v-if="imageData" class="btn btn-outline-secondary ms-2" @click="removeImage">Remove Image</button>
-						<button type="submit" class="btn btn-primary ms-2" :disabled="sending || (!newMessage.trim() && !imageData)">
-							{{ sending ? 'Sending...' : 'Send' }}
-						</button>
-					</form>
-					<div v-if="imageData" class="mt-2">
-						<img :src="imageData" class="message-image rounded" :alt="imageName">
-					</div>
-					</div>
-				</div>
-			</main>
-		</div>
+          <div class="p-3 bg-white border-top">
+            <form class="d-flex gap-2 align-items-center" @submit.prevent="sendMessage">
+              <input 
+                v-model="newMessage" 
+                type="text" 
+                class="form-control" 
+                placeholder="Type a message..."
+                :disabled="sending"
+              >
+              <input type="file" accept="image/*" class="form-control form-control-file ms-2" style="max-width:140px;" @change="onImageSelected">
+              <button v-if="imageData" type="button" class="btn btn-outline-secondary ms-2" @click="removeImage">Remove Image</button>
+              <button type="submit" class="btn btn-primary ms-2" :disabled="sending || (!newMessage.trim() && !imageData)">
+                {{ sending ? 'Sending...' : 'Send' }}
+              </button>
+            </form>
+            <div v-if="imageData" class="mt-2">
+              <img :src="imageData" class="message-image rounded" :alt="imageName">
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
 
-		<!-- New Group Modal -->
-		<div v-if="showGroupModal" class="modal-backdrop" @click.self="closeGroupModal">
-			<div class="modal-dialog modal-search p-3" style="max-width: 520px;">
-				<h5 class="mb-3">New Group</h5>
+    <!-- New Group Modal -->
+    <div v-if="showGroupModal" class="modal-backdrop" @click.self="closeGroupModal">
+      <div class="modal-dialog modal-search p-3" style="max-width: 520px;">
+        <h5 class="mb-3">New Group</h5>
 				
-				<!-- Group Name -->
-				<div class="mb-3">
-					<label class="form-label small">Group Name</label>
-					<input type="text" class="form-control form-control-sm" v-model="groupName" placeholder="Enter group name">
-				</div>
+        <!-- Group Name -->
+        <div class="mb-3">
+          <label class="form-label small">Group Name</label>
+          <input v-model="groupName" type="text" class="form-control form-control-sm" placeholder="Enter group name">
+        </div>
 				
-				<!-- Group Photo -->
-				<div class="mb-3">
-					<label class="form-label small">Group Photo</label>
-					<input type="file" accept="image/*" @change="onGroupPhotoSelected" class="form-control form-control-sm">
-					<div v-if="groupPhoto" class="mt-2">
-						<img :src="groupPhoto" class="rounded" style="max-width: 100px; max-height: 100px; object-fit: cover;" :alt="groupPhotoFile">
-					</div>
-				</div>
+        <!-- Group Photo -->
+        <div class="mb-3">
+          <label class="form-label small">Group Photo</label>
+          <input type="file" accept="image/*" class="form-control form-control-sm" @change="onGroupPhotoSelected">
+          <div v-if="groupPhoto" class="mt-2">
+            <img :src="groupPhoto" class="rounded" style="max-width: 100px; max-height: 100px; object-fit: cover;" :alt="groupPhotoFile">
+          </div>
+        </div>
 				
-				<!-- Search Users to Add -->
-				<div class="mb-3">
-					<label class="form-label small">Add Members</label>
-					<input type="text" class="form-control form-control-sm" v-model="groupSearchQuery" placeholder="Search for users" @input="scheduleGroupSearch" @keyup.enter="doGroupSearch">
-				</div>
+        <!-- Search Users to Add -->
+        <div class="mb-3">
+          <label class="form-label small">Add Members</label>
+          <input v-model="groupSearchQuery" type="text" class="form-control form-control-sm" placeholder="Search for users" @input="scheduleGroupSearch" @keyup.enter="doGroupSearch">
+        </div>
 				
-				<!-- Group Search Results -->
-				<div v-if="groupSearchQuery.trim().length > 0" class="mb-3 border rounded bg-light" style="max-height: 250px; overflow-y: auto;">
-					<div v-if="groupSearching" class="text-center p-2"><small>Searching...</small></div>
-					<ul class="list-group list-group-flush" v-if="!groupSearching && groupSearchResults.length > 0">
-						<li class="list-group-item d-flex align-items-center" v-for="u in groupSearchResults" :key="u.User_Id">
-							<div class="me-2">
-								<img v-if="u.Photo_url" :src="u.Photo_url" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;" />
-								<div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;font-size:0.7rem;">{{ u.Username.slice(0,2).toUpperCase() }}</div>
-							</div>
-							<div class="flex-grow-1">
-								<div>{{ u.Username }}</div>
-							</div>
-							<input type="checkbox" :value="u.User_Id" v-model="selectedForGroup" class="form-check-input">
-						</li>
-					</ul>
-					<div v-if="!groupSearching && groupSearchResults.length === 0" class="text-center text-muted p-2" style="font-size: 0.85rem;">No users found</div>
-				</div>
+        <!-- Group Search Results -->
+        <div v-if="groupSearchQuery.trim().length > 0" class="mb-3 border rounded bg-light" style="max-height: 250px; overflow-y: auto;">
+          <div v-if="groupSearching" class="text-center p-2"><small>Searching...</small></div>
+          <ul v-if="!groupSearching && groupSearchResults.length > 0" class="list-group list-group-flush">
+            <li v-for="u in groupSearchResults" :key="u.User_Id" class="list-group-item d-flex align-items-center">
+              <div class="me-2">
+                <img v-if="u.Photo_url" :src="u.Photo_url" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;">
+                <div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;font-size:0.7rem;">{{ u.Username.slice(0,2).toUpperCase() }}</div>
+              </div>
+              <div class="flex-grow-1">
+                <div>{{ u.Username }}</div>
+              </div>
+              <input v-model="selectedForGroup" type="checkbox" :value="u.User_Id" class="form-check-input">
+            </li>
+          </ul>
+          <div v-if="!groupSearching && groupSearchResults.length === 0" class="text-center text-muted p-2" style="font-size: 0.85rem;">No users found</div>
+        </div>
 				
-				<!-- Selected Members -->
-				<div v-if="selectedForGroup.length > 0" class="mb-3">
-					<small class="text-muted">Selected members: <strong>{{ selectedForGroup.length }}</strong></small>
-				</div>
+        <!-- Selected Members -->
+        <div v-if="selectedForGroup.length > 0" class="mb-3">
+          <small class="text-muted">Selected members: <strong>{{ selectedForGroup.length }}</strong></small>
+        </div>
 				
-				<!-- Error Message -->
-				<div v-if="createGroupError" class="alert alert-danger alert-sm mb-3" role="alert">
-					{{ createGroupError }}
-				</div>
+        <!-- Error Message -->
+        <div v-if="createGroupError" class="alert alert-danger alert-sm mb-3" role="alert">
+          {{ createGroupError }}
+        </div>
 				
-				<!-- Buttons -->
-				<div class="d-flex justify-content-end gap-2">
-					<button class="btn btn-sm btn-secondary" @click="closeGroupModal">Close</button>
-					<button class="btn btn-sm btn-primary" :disabled="!groupName.trim() || selectedForGroup.length < 1" @click="createGroup">Create Group</button>
-				</div>
-			</div>
-		</div>
-	</div>
+        <!-- Buttons -->
+        <div class="d-flex justify-content-end gap-2">
+          <button class="btn btn-sm btn-secondary" @click="closeGroupModal">Close</button>
+          <button class="btn btn-sm btn-primary" :disabled="!groupName.trim() || selectedForGroup.length < 1" @click="createGroup">Create Group</button>
+        </div>
+      </div>
+    </div>
+  </div>
 </template>
 
 <style scoped>

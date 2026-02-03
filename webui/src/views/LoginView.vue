@@ -62,46 +62,46 @@ export default {
 </script>
 
 <template>
-	<div class="d-flex justify-content-center align-items-center vh-100 bg-light">
-		<div class="card p-4 shadow-sm" style="max-width: 400px; width: 100%;">
-			<h1 class="text-center mb-2">WASAText </h1>
-			<p class="text-muted text-center mb-3">Please log in to continue.</p>
-			<div v-if="errormsg" class="alert alert-danger">{{ errormsg }}</div>
+  <div class="d-flex justify-content-center align-items-center vh-100 bg-light">
+    <div class="card p-4 shadow-sm" style="max-width: 400px; width: 100%;">
+      <h1 class="text-center mb-2">WASAText </h1>
+      <p class="text-muted text-center mb-3">Please log in to continue.</p>
+      <div v-if="errormsg" class="alert alert-danger">{{ errormsg }}</div>
 			
-			<form @submit.prevent="login">
-				<div class="mb-3">
-					<label for="username" class="form-label">Username</label>
-					<input 
-						type="text" 
-						id="username" 
-						class="form-control" 
-						v-model="username" 
-						placeholder="Enter your username" 
-						required
-					>
-				</div>
-				<div v-if="showPhotoInput" class="mb-3">
-					<label for="photoURL" class="form-label">Photo URL</label>
-					<input 
-						type="text" 
-						id="photoURL" 
-						ref="photoInput"
-						class="form-control" 
-						v-model="photoURL" 
-						placeholder="Enter your photo URL (optional)" 
-					>
-				</div>
-                <div class="mb-2">
-					<button type="button" class="btn btn-link p-0" @click="togglePhotoInput">
-						{{ showPhotoInput ? 'Log in' : 'Sign up' }}
-					</button>
-				</div>
-				<button type="submit" class="btn btn-primary w-100" :disabled="loading">
-					{{ loading ? 'Logging in...' : 'Login' }}
-				</button>
-			</form>
-		</div>
-	</div>
+      <form @submit.prevent="login">
+        <div class="mb-3">
+          <label for="username" class="form-label">Username</label>
+          <input 
+            id="username" 
+            v-model="username" 
+            type="text" 
+            class="form-control" 
+            placeholder="Enter your username" 
+            required
+          >
+        </div>
+        <div v-if="showPhotoInput" class="mb-3">
+          <label for="photoURL" class="form-label">Photo URL</label>
+          <input 
+            id="photoURL" 
+            ref="photoInput" 
+            v-model="photoURL"
+            type="text" 
+            class="form-control" 
+            placeholder="Enter your photo URL (optional)" 
+          >
+        </div>
+        <div class="mb-2">
+          <button type="button" class="btn btn-link p-0" @click="togglePhotoInput">
+            {{ showPhotoInput ? 'Log in' : 'Sign up' }}
+          </button>
+        </div>
+        <button type="submit" class="btn btn-primary w-100" :disabled="loading">
+          {{ loading ? 'Logging in...' : 'Login' }}
+        </button>
+      </form>
+    </div>
+  </div>
 </template>
 
 <style scoped>

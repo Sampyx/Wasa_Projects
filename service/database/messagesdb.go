@@ -5,7 +5,13 @@ import (
 )
 
 func (db *appdbimpl) SendMessage(chatId, senderId int64, content, contentType string) (int64, error) {
-	result, err := db.c.Exec("INSERT INTO messages (chat_id, sender_id, content, content_type, status) VALUES (?, ?, ?, ?, ?)", chatId, senderId, content, contentType, "sent")
+	user, err := db.GetUserById(senderId)
+	if err != nil {
+		return 0, fmt.Errorf("Database error: %w", err)
+	}
+
+	// change to sender instead of senderId
+	result, err := db.c.Exec("INSERT INTO messages (chat_id, sender_id, content, content_type, status) VALUES (?, ?, ?, ?, ?)", chatId, user.Username, content, contentType, "sent")
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
 	}

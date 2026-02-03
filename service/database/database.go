@@ -43,10 +43,10 @@ type AppDatabase interface {
 	GetName() (string, error)
 	SetName(name string) error
 
-	DoLogin(username string, photo_url string) (*struct_types.User, string, error) // Returns "login" , "register" or "" if errors
+	DoLogin(username string, photo_url string) (*struct_types.User, error) // Returns "login" , "register" or "" if errors
 	GetUserByUsername(username string) (*struct_types.User, error)
 	GetUserById(Id int64) (*struct_types.User, error)
-	SearchUsers(query string) ([]*struct_types.User, error)
+	SearchUsers(query string, userid int64) ([]*struct_types.User, error)
 	SetMyUserName(userId int64, newUsername string) error
 	SetMyPhoto(userId int64, photoURL string) error
 
@@ -65,7 +65,7 @@ type AppDatabase interface {
 	MessageRead(messageId int64) error
 	ForwardMessage(messageId, sourceChatId, destChatId, senderId int64) (int64, error)
 
-	CommentMessage(messageId, chatId, userId int64, emoji string) (int64, error)
+	CommentMessage(messageId, userId int64, emoji string) (int64, error)
 	UncommentMessage(message_Id, user_Id, reactionId int64) error
 	GetMessageReactions(messageId, chatId int64) ([]*struct_types.Reaction, error)
 
@@ -116,7 +116,7 @@ func New(db *sql.DB) (AppDatabase, error) {
 			`CREATE TABLE IF NOT EXISTS messages (
 		message_id INTEGER PRIMARY KEY AUTOINCREMENT,
 		chat_id INTEGER NOT NULL,
-		sender_id INTEGER NOT NULL,
+		sender STRING NOT NULL,
 		content TEXT NOT NULL,
 		content_type TEXT NOT NULL CHECK(content_type IN ('text', 'image')),
 		sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,

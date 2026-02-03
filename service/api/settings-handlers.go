@@ -34,7 +34,7 @@ func (rt *_router) setMyPhoto(w http.ResponseWriter, r *http.Request, ps httprou
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
-	if len(picReq.Photo_url) < 10 || len(picReq.Photo_url) > 2048 {
+	if len(picReq.Photo_url) < 10 || len(picReq.Photo_url) > 5*1024*1024 {
 		http.Error(w, `{"error": "Invalid photo URL length"}`, http.StatusBadRequest)
 		return
 	}

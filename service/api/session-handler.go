@@ -41,9 +41,9 @@ func (rt *_router) doLogin(w http.ResponseWriter, r *http.Request, ps httprouter
 		http.Error(w, `{"error": "Invalid username format"}`, http.StatusBadRequest)
 		return
 	}
-	user, messg, err := rt.db.DoLogin(loginReq.Username, loginReq.Photo_url)
+	user, err := rt.db.DoLogin(loginReq.Username, loginReq.Photo_url)
 	if err != nil {
-		http.Error(w, messg, http.StatusInternalServerError)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	if user == nil {

@@ -6,20 +6,22 @@ import (
 	"github.com/Sampyx/Wasa_Projects/service/struct_types"
 )
 
-func (db *appdbimpl) CommentMessage(messageId, chatId, userId int64, emoji string) (int64, error) {
-	result, err := db.c.Exec("INSERT INTO message_reactions (message_id, chat_id, user_id, emoji) VALUES (?, ?, ?, ?)", messageId, chatId, userId, emoji)
+func (db *appdbimpl) CommentMessage(messageId, userId int64, emoji string) (int64, error) {
+	result, err := db.c.Exec("INSERT INTO reactions (message_id, user_id, emoji) VALUES (?, ?, ?)", messageId, userId, emoji)
 	if err != nil {
+		println("error", err.Error())
 		return 0, fmt.Errorf("Database error: %w", err)
 	}
 	reactionId, err := result.LastInsertId()
 	if err != nil {
+		println("error", err.Error())
 		return 0, fmt.Errorf("Database error: %w", err)
 	}
 	return reactionId, nil
 }
 
 func (db *appdbimpl) UncommentMessage(message_Id, user_Id, reactionId int64) error {
-	_, err := db.c.Exec("DELETE FROM message_reactions WHERE reaction_id = ? AND message_id = ? AND user_id = ?", reactionId, message_Id, user_Id)
+	_, err := db.c.Exec("DELETE FROM reactions WHERE reaction_id = ? AND message_id = ? AND user_id = ?", reactionId, message_Id, user_Id)
 	if err != nil {
 		return fmt.Errorf("Database error: %w", err)
 	}

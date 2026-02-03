@@ -1,6 +1,10 @@
 <script>
 export default {
-	props: ['msg']
+	props: {
+		msg: {
+			type: String
+		}
+	}
 }
 </script>
 

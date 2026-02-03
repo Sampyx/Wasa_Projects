@@ -1,67 +1,7 @@
-<template>
-  <div class="container py-4">
-    <div class="row">
-      <div class="col-md-6">
-        <h3>Profile</h3>
-        <div class="card p-3">
-          <div class="d-flex align-items-center mb-3">
-            <div class="me-3">
-              <img v-if="photoPreview" :src="photoPreview" class="rounded-circle profile-avatar" alt="avatar">
-              <div v-else class="profile-avatar-placeholder">{{ initials(username) }}</div>
-            </div>
-            <div>
-              <h5 class="mb-0">{{ username || 'Unnamed' }}</h5>
-              <small class="text-muted">User ID: {{ userId || '—' }}</small>
-            </div>
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label">Username</label>
-            <div class="input-group">
-              <input v-model="usernameInput" type="text" class="form-control" :disabled="savingName">
-              <button class="btn btn-primary" :disabled="savingName || !usernameValid" @click="saveUsername">{{ savingName ? 'Saving...' : 'Save' }}</button>
-            </div>
-            <div v-if="nameError" class="form-text text-danger">{{ nameError }}</div>
-            <div v-if="nameSuccess" class="form-text text-success">{{ nameSuccess }}</div>
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label">Photo</label>
-            <div class="d-flex gap-2 align-items-center">
-              <input type="file" accept="image/*" class="form-control form-control-file" @change="onPhotoSelected">
-              <button class="btn btn-outline-primary" :disabled="savingPhoto || !photoPreview" @click="savePhoto">{{ savingPhoto ? 'Saving...' : 'Save Photo' }}</button>
-            </div>
-            <div v-if="photoError" class="form-text text-danger">{{ photoError }}</div>
-            <div v-if="photoSuccess" class="form-text text-success">{{ photoSuccess }}</div>
-            <div v-if="photoPreview && photoPreview.startsWith('data:')" class="form-text mt-2">Preview is a local image (will be uploaded as Data URL).</div>
-          </div>
-
-          <div class="mt-3 d-flex gap-2">
-            <button class="btn btn-outline-danger" @click="logout">Logout</button>
-            <button class="btn btn-secondary" @click="$router.push('/home')">Back to chats</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-md-6">
-        <h3>Account</h3>
-        <div class="card p-3">
-          <p class="mb-1"><strong>Username</strong></p>
-          <p class="text-muted">{{ username }}</p>
-          <p class="mb-1 mt-3"><strong>Photo URL</strong></p>
-          <p class="text-muted">{{ photoPreview ? (photoPreview.length > 120 ? photoPreview.slice(0,120) + '...' : photoPreview) : '—' }}</p>
-        </div>
-      </div>
-    </div>
-  </div>
-</template>
-
 <script>
 import axios from '../services/axios.js'
-import LoadingSpinner from '../components/LoadingSpinner.vue'
 
 export default {
-  components: { LoadingSpinner },
   data() {
     return {
       userId: localStorage.getItem('authToken') || '',
@@ -131,7 +71,6 @@ export default {
       if (!file) return
       const reader = new FileReader()
       reader.onload = (ev) => {
-        // optionally resize/compress here if needed
         this.photoPreview = ev.target.result
       }
       reader.readAsDataURL(file)
@@ -180,6 +119,65 @@ export default {
   }
 }
 </script>
+<template>
+  <div class="container py-4">
+    <div class="row">
+      <div class="col-md-6">
+        <h3>Profile</h3>
+        <div class="card p-3">
+          <div class="d-flex align-items-center mb-3">
+            <div class="me-3">
+              <img v-if="photoPreview" :src="photoPreview" class="rounded-circle profile-avatar" alt="avatar">
+              <div v-else class="profile-avatar-placeholder">{{ initials(username) }}</div>
+            </div>
+            <div>
+              <h5 class="mb-0">{{ username || 'Unnamed' }}</h5>
+              <small class="text-muted">User ID: {{ userId || '—' }}</small>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Username</label>
+            <div class="input-group">
+              <input v-model="usernameInput" type="text" class="form-control" :disabled="savingName">
+              <button class="btn btn-primary" :disabled="savingName || !usernameValid" @click="saveUsername">{{ savingName ? 'Saving...' : 'Save' }}</button>
+            </div>
+            <div v-if="nameError" class="form-text text-danger">{{ nameError }}</div>
+            <div v-if="nameSuccess" class="form-text text-success">{{ nameSuccess }}</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Photo</label>
+            <div class="d-flex gap-2 align-items-center">
+              <input type="file" accept="image/*" class="form-control form-control-file" @change="onPhotoSelected">
+              <button class="btn btn-outline-primary" :disabled="savingPhoto || !photoPreview" @click="savePhoto">{{ savingPhoto ? 'Saving...' : 'Save Photo' }}</button>
+            </div>
+            <div v-if="photoError" class="form-text text-danger">{{ photoError }}</div>
+            <div v-if="photoSuccess" class="form-text text-success">{{ photoSuccess }}</div>
+            <div v-if="photoPreview && photoPreview.startsWith('data:')" class="form-text mt-2">Preview is a local image (will be uploaded as Data URL).</div>
+          </div>
+
+          <div class="mt-3 d-flex gap-2">
+            <button class="btn btn-outline-danger" @click="logout">Logout</button>
+            <button class="btn btn-secondary" @click="$router.push('/home')">Back to chats</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <h3>Account</h3>
+        <div class="card p-3">
+          <p class="mb-1"><strong>Username</strong></p>
+          <p class="text-muted">{{ username }}</p>
+          <p class="mb-1 mt-3"><strong>Photo URL</strong></p>
+          <p class="text-muted">{{ photoPreview ? (photoPreview.length > 120 ? photoPreview.slice(0,120) + '...' : photoPreview) : '—' }}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+
 
 <style scoped>
 .profile-avatar {

@@ -20,6 +20,10 @@ func (db *appdbimpl) GetGroupMembers(chatId int64) ([]*struct_types.User, error)
 		}
 		members = append(members, &user)
 	}
+	if rows.Err() != nil {
+		return nil, fmt.Errorf("Row iteration error: %w", err)
+	}
+
 	return members, nil
 }
 

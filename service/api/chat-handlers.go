@@ -337,6 +337,10 @@ func (rt *_router) searchUsers(w http.ResponseWriter, r *http.Request, ps httpro
 		return
 	}
 	userId, err := strconv.Atoi(r.Header.Get("Authorization"))
+	if err != nil {
+		http.Error(w, "Invalid user ID", http.StatusBadRequest)
+		return
+	}
 	users, err := rt.db.SearchUsers(searchQuery, int64(userId))
 	for _, user := range users {
 		println(user)

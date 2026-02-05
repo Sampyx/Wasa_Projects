@@ -17,7 +17,7 @@ func (db *appdbimpl) CommentMessage(messageId, userId int64, emoji string) (int6
 		if err != nil {
 			return 0, fmt.Errorf("Database error: %w", err)
 		}
-		switch true {
+		switch {
 		case reaction.Username == User.Username && reaction.Emoji == emoji:
 			return 0, fmt.Errorf("User has already reacted with this emoji")
 		case reaction.Username == User.Username && reaction.Emoji != emoji:

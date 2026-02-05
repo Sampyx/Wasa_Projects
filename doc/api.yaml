@@ -395,7 +395,7 @@ paths:
         '403':
           $ref: '#/components/responses/UnauthorizedError'
 
-  /chats/{chatId}/messages/{messageId}/read:
+  /chats/{chatId}/messages/read:
     parameters:
       - in: path
         name: chatId
@@ -404,13 +404,6 @@ paths:
         schema:
           type: integer
           description: The unique identifier for the chat.
-      - in: path
-        name: messageId
-        required: true
-        description: Unique ID of the message
-        schema:
-          type: integer
-          description: The unique identifier for the message.
     post:
       summary: Mark message as read
       description: Mark a specific message as read by the authenticated user.

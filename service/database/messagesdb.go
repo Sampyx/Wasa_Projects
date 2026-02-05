@@ -10,10 +10,10 @@ import (
 )
 
 func (db *appdbimpl) SendMessage(chatId, senderId int64, content, contentType string) (int64, error) {
-	user, err := db.GetUserById(senderId)
+	/* user, err := db.GetUserById(senderId)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
-	}
+	} */
 	members, err := db.GetGroupMembers(chatId)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
@@ -29,7 +29,7 @@ func (db *appdbimpl) SendMessage(chatId, senderId int64, content, contentType st
 		return 0, fmt.Errorf("User is not a member of the chat")
 	}
 	// change to sender instead of senderId
-	result, err := db.c.Exec("INSERT INTO messages (chat_id, sender_id, content, content_type, status) VALUES (?, ?, ?, ?, ?)", chatId, user.Username, content, contentType, "sent")
+	result, err := db.c.Exec("INSERT INTO messages (chat_id, sender_id, content, content_type) VALUES (?, ?, ?, ?)", chatId, senderId, content, contentType)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
 	}
@@ -70,10 +70,17 @@ func (db *appdbimpl) DeleteMessage(messageId, chatId int64) error {
 	return nil
 }
 
-func (db *appdbimpl) MessageRead(messageId int64) error {
-	_, err := db.c.Exec("UPDATE messages SET status = 'read' WHERE message_id = ?", messageId)
+func (db *appdbimpl) MessageRead(chatId, userId int64) error {
+	result, err := db.c.Exec("UPDATE messages SET status = 'read' WHERE chat_id = ? AND sender_id != ?", chatId, userId)
 	if err != nil {
 		return fmt.Errorf("Database error: %w", err)
+	}
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("Error getting rows affected: %w", err)
+	}
+	if rowsAffected == 0 {
+		return fmt.Errorf("No rows updated - chatId: %d, userId: %d (check if messages exist with sender_id != %d)", chatId, userId, userId)
 	}
 	return nil
 }

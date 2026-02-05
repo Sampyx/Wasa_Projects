@@ -8,7 +8,7 @@ const instance = axios.create({
 // IDKKK impostare token in header for each request
 instance.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('authToken')
+    const token = sessionStorage.getItem('authToken')
     if (token) {
       config.headers = config.headers || {}
       config.headers.Authorization = token

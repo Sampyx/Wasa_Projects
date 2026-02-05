@@ -14,8 +14,8 @@ export default {
 			imageData: null,
 			imageName: '',
 			sending: false,
-			myUsername: localStorage.getItem('username'),
-			myUserId: localStorage.getItem('authToken'),
+			myUsername: sessionStorage.getItem('username'),
+			myUserId: sessionStorage.getItem('authToken'),
 			// search / group UI
 			searchQuery: '',
 			searching: false,
@@ -51,21 +51,49 @@ export default {
 			// reactions
 			reactionPickerFor: null,
 			reactionOptions: ['👍','❤️','😂','😮','😢','🎉','🔥','👏'],
+			// polling
+			pollTimer: null,
+			pollIntervalMs: 2000,
 		}
 	},
 	async mounted() {
 		await this.getConversations();
+		this.startPolling();
+	},
+	beforeUnmount() {
+		this.stopPolling();
 	},
 	methods: {
-		async getConversations() {
-			this.loading = true;
+		startPolling() {
+			this.stopPolling();
+			this.pollTimer = setInterval(() => {
+				this.getConversations(true);
+				this.refreshActiveChat();
+			}, this.pollIntervalMs);
+		},
+		stopPolling() {
+			if (this.pollTimer) {
+				clearInterval(this.pollTimer);
+				this.pollTimer = null;
+			}
+		},
+		async refreshActiveChat() {
+			if (!this.selectedConversation) return;
+			await this.getConversation(this.selectedConversation.Chat_Id);
+		},
+		async getConversations(silent = false) {
+			if (!silent) {
+				this.loading = true;
+			}
 			try {
 				const response = await axios.get('/chats');
 				this.conversations = response.data;
 			} catch (e) {
 				this.errormsg = e.response ? (e.response.data.message || JSON.stringify(e.response.data)) : e.message;
 			} finally {
-				this.loading = false;
+				if (!silent) {
+					this.loading = false;
+				}
 			}
 		},
 		openGroupModal() {
@@ -147,6 +175,15 @@ export default {
 				this.searchTimer = null;
 			}
 		},
+		async markMessagesAsRead() {
+			if (!this.selectedConversation) return;
+			try {
+				await axios.patch(`/chats/${this.selectedConversation.Chat_Id}/read`);
+				await this.getConversations();
+			} catch (e) {
+				console.error('Mark messages as read failed', e);
+			}
+		},
 		async startPrivateChat(userId) {
 			try {
 				const resp = await axios.post('/chats', { user_id: userId });
@@ -205,6 +242,7 @@ export default {
 				const response = await axios.get(`/chats/${conversationId}/messages`);
 				this.chatMessages = response.data;
 				this.reactionPickerFor = null;
+				await this.markMessagesAsRead();
 			} catch (e) {
 				this.errormsg = e.response ? e.response.data.message : e.message;
 			}
@@ -373,14 +411,21 @@ export default {
 			});
 			return Array.from(map.values());
 		},
+		getMyReaction(msg) {
+			const reactions = msg.Reactions || [];
+			return reactions.find((r) => r.Username === this.myUsername) || null;
+		},
 		async toggleReaction(msg, emoji) {
 			if (!this.selectedConversation) return;
-			const summary = this.getReactionSummary(msg).find(r => r.emoji === emoji);
-			if (summary && summary.myReactionId) {
-				await this.removeReaction(msg, summary.myReactionId);
-			} else {
-				await this.addReaction(msg, emoji);
+			const myReaction = this.getMyReaction(msg);
+			if (myReaction && myReaction.Emoji === emoji) {
+				await this.removeReaction(msg, myReaction.Reaction_Id);
+				return;
 			}
+			if (myReaction) {
+				await this.removeReaction(msg, myReaction.Reaction_Id);
+			}
+			await this.addReaction(msg, emoji);
 		},
 		async addReaction(msg, emoji) {
 			try {
@@ -399,8 +444,8 @@ export default {
 			}
 		},
 		logout() {
-			localStorage.removeItem('authToken');
-			localStorage.removeItem('username');
+			sessionStorage.removeItem('authToken');
+			sessionStorage.removeItem('username');
 			this.$router.push('/login');
 		},
 		ProfileView() {
@@ -508,11 +553,11 @@ export default {
               v-for="msg in chatMessages" 
               :key="msg.Message_Id" 
               class="d-flex flex-column" 
-              :class="msg.Sender === myUsername || msg.Sender === myUserId ? 'align-items-end' : 'align-items-start'"
+              :class="msg.Sender === myUsername  ? 'align-items-end' : 'align-items-start'"
             >
               <div 
                 class="p-2 rounded"
-                :class="msg.Sender === myUsername || msg.Sender === myUserId ? 'bg-primary text-white' : 'bg-white border'"
+                :class="msg.Sender === myUsername ? 'bg-primary text-white' : 'bg-white border'"
                 style="max-width: 75%;"
               >
                 <div v-if="msg.Content_Type === 'text'">{{ msg.Content }}</div>
@@ -535,15 +580,22 @@ export default {
 							</button>
 						</div>
 						<div class="position-relative">
-							<button class="btn btn-sm btn-light" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">😊</button>
+							<button class="btn btn-sm btn-light reaction-add" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">+</button>
 							<div v-if="reactionPickerFor === msg.Message_Id" class="reaction-picker">
 								<button v-for="emoji in reactionOptions" :key="emoji" class="btn btn-sm" @click="toggleReaction(msg, emoji)">{{ emoji }}</button>
 							</div>
 						</div>
 					</div>
-              <small class="text-muted" style="font-size: 0.75rem;">
-                {{ formatDate(msg.Sent_At) }}
-              </small>
+					<small class="text-muted d-flex align-items-center gap-2" style="font-size: 0.75rem;">
+						{{ formatDate(msg.Sent_At) }}
+						<span
+							v-if="msg.Sender === myUsername "
+							class="read-receipt"
+							:class="msg.Status === 'read' ? 'read-receipt-read' : 'read-receipt-sent'"
+						>
+							✓✓
+						</span>
+					</small>
             </div>
           </div>
 
@@ -728,6 +780,27 @@ export default {
 }
 .msg-status {
 	font-size: 0.9rem;
+}
+
+.read-receipt {
+	font-size: 0.75rem;
+	letter-spacing: -1px;
+}
+
+.read-receipt-sent {
+	color: #6c757d;
+}
+
+.read-receipt-read {
+	color: #0d6efd;
+}
+
+.reaction-add {
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border-radius: 50%;
+	font-weight: 600;
 }
 
 .modal-backdrop {

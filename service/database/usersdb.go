@@ -78,7 +78,6 @@ func (db *appdbimpl) DoLogin(username string, photo_url string) (*struct_types.U
 
 	if user != nil {
 		if photo_url != "" {
-			println("cannot register")
 			return nil, fmt.Errorf("Cannot register again")
 		}
 		return user, nil

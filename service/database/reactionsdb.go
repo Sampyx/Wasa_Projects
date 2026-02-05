@@ -7,29 +7,10 @@ import (
 )
 
 func (db *appdbimpl) CommentMessage(messageId, userId int64, emoji string) (int64, error) {
-	var reactions []*struct_types.Reaction
-	reactions, err := db.GetMessageReactions(messageId)
+	_, err := db.c.Exec("DELETE FROM reactions WHERE message_id = ? AND user_id = ?", messageId, userId)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
 	}
-	for _, reaction := range reactions {
-		User, err := db.GetUserByUsername(reaction.Username)
-		if err != nil {
-			return 0, fmt.Errorf("Database error: %w", err)
-		}
-		switch {
-		case reaction.Username == User.Username && reaction.Emoji == emoji:
-			return 0, fmt.Errorf("User has already reacted with this emoji")
-		case reaction.Username == User.Username && reaction.Emoji != emoji:
-			_, err := db.c.Exec("UPDATE reactions SET emoji = ? WHERE message_id = ? AND user_id = ?", emoji, messageId, User.User_Id)
-			if err != nil {
-				return 0, fmt.Errorf("Database error: %w", err)
-			}
-		default:
-			continue
-		}
-	}
-
 	result, err := db.c.Exec("INSERT INTO reactions (message_id, user_id, emoji) VALUES (?, ?, ?)", messageId, userId, emoji)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)

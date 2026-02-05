@@ -20,9 +20,9 @@ export default {
                     username: this.username,
                     photo_url: this.photoURL || null,
                 });
-                localStorage.setItem('authToken', response.data.token)
-                localStorage.setItem('username', this.username);
-                localStorage.setItem('photoURL', this.photoURL || '');
+                sessionStorage.setItem('authToken', response.data.token)
+                sessionStorage.setItem('username', this.username);
+                sessionStorage.setItem('photoURL', this.photoURL || '');
                 this.$router.push('/home');
             } catch (e) {
                 console.error('Login failed', e)

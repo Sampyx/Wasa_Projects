@@ -64,7 +64,7 @@ type AppDatabase interface {
 	GetMessageById(messageId int64) (*struct_types.Message, error)
 	SendMessage(chatId, senderId int64, content, contentType string) (int64, error)
 	DeleteMessage(messageId, chatId int64) error
-	MessageRead(messageId int64) error
+	MessageRead(chatId, userId int64) error
 	ForwardMessage(messageId, sourceChatId, destChatId, senderId int64) (int64, error)
 
 	CommentMessage(messageId, userId int64, emoji string) (int64, error)
@@ -118,11 +118,11 @@ func New(db *sql.DB) (AppDatabase, error) {
 			`CREATE TABLE IF NOT EXISTS messages (
 		message_id INTEGER PRIMARY KEY AUTOINCREMENT,
 		chat_id INTEGER NOT NULL,
-		sender STRING NOT NULL,
+		sender_id INTEGER NOT NULL,
 		content TEXT NOT NULL,
 		content_type TEXT NOT NULL CHECK(content_type IN ('text', 'image')),
 		sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-		status TEXT DEFAULT 'sent' CHECK(status IN ('sent', 'received', 'read')),
+		status TEXT DEFAULT 'received' CHECK(status IN ('received', 'read')),
 		FOREIGN KEY (chat_id) REFERENCES chats(chat_id),
 		FOREIGN KEY (sender_id) REFERENCES users(user_id)
 	);`,

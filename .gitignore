@@ -11,6 +11,8 @@ docker-compose.log
 /doc/html
 /doc/json
 /doc/markdown
+decaf.db
+webapi
 
 .vscode/*
 !.vscode/extensions.json

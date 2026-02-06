@@ -31,7 +31,6 @@ func (rt *_router) startNewChat(w http.ResponseWriter, r *http.Request, ps httpr
 
 	chat, err := rt.db.StartNewChat(int64(userId), reqNewChat.User_Id)
 	if err != nil {
-		println("error", err.Error())
 		http.Error(w, "Database error", http.StatusInternalServerError)
 		return
 	}
@@ -249,8 +248,9 @@ func (rt *_router) commentMessage(w http.ResponseWriter, r *http.Request, ps htt
 
 	reactionId, err := rt.db.CommentMessage(messageId, int64(userId), commentReq.Emoji)
 	if err != nil {
-		println("error", err.Error())
+
 		http.Error(w, "Database error", http.StatusInternalServerError)
+
 		return
 	}
 	w.Header().Set("content-type", "application/json")
@@ -275,7 +275,7 @@ func (rt *_router) uncommentMessage(w http.ResponseWriter, r *http.Request, ps h
 	}
 	reactionIdStr := r.URL.Query().Get("reactionId")
 	reactionId, err := strconv.Atoi(reactionIdStr)
-	println("reactionId", reactionId)
+
 	if err != nil {
 		http.Error(w, "Invalid reaction ID", http.StatusBadRequest)
 		return
@@ -300,19 +300,22 @@ func (rt *_router) messageRead(w http.ResponseWriter, r *http.Request, ps httpro
 	if !checkAuth(w, r) {
 		return
 	}
-	_, err := strconv.ParseInt(ps.ByName("chatId"), 10, 64)
+	chatId, err := strconv.ParseInt(ps.ByName("chatId"), 10, 64)
 	if err != nil {
 		http.Error(w, "Invalid chat ID", http.StatusBadRequest)
 		return
 	}
-	messageId, err := strconv.ParseInt(ps.ByName("messageId"), 10, 64)
+
+	userId, err := strconv.ParseInt(r.Header.Get("Authorization"), 10, 64)
 	if err != nil {
-		http.Error(w, "Invalid message ID", http.StatusBadRequest)
+		http.Error(w, "Invalid user ID", http.StatusBadRequest)
 		return
 	}
 
-	err = rt.db.MessageRead(messageId)
+	err = rt.db.MessageRead(chatId, userId)
+
 	if err != nil {
+		println(err)
 		http.Error(w, "Database error", http.StatusInternalServerError)
 		return
 	}
@@ -329,18 +332,17 @@ func (rt *_router) searchUsers(w http.ResponseWriter, r *http.Request, ps httpro
 
 	queryValues := r.URL.Query()
 	searchQuery := (queryValues.Get("query"))
-	print(searchQuery)
 	if len(searchQuery) < 1 || len(searchQuery) > 40 {
-		// w.WriteHeader(http.StatusBadRequest)
 
 		http.Error(w, "username query parameter is required", http.StatusBadRequest)
 		return
 	}
 	userId, err := strconv.Atoi(r.Header.Get("Authorization"))
-	users, err := rt.db.SearchUsers(searchQuery, int64(userId))
-	for _, user := range users {
-		println(user)
+	if err != nil {
+		http.Error(w, "Invalid user ID", http.StatusBadRequest)
+		return
 	}
+	users, err := rt.db.SearchUsers(searchQuery, int64(userId))
 	if err != nil {
 		http.Error(w, "Database error", http.StatusInternalServerError)
 		return

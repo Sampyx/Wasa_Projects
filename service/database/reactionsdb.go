@@ -7,14 +7,16 @@ import (
 )
 
 func (db *appdbimpl) CommentMessage(messageId, userId int64, emoji string) (int64, error) {
+	_, err := db.c.Exec("DELETE FROM reactions WHERE message_id = ? AND user_id = ?", messageId, userId)
+	if err != nil {
+		return 0, fmt.Errorf("Database error: %w", err)
+	}
 	result, err := db.c.Exec("INSERT INTO reactions (message_id, user_id, emoji) VALUES (?, ?, ?)", messageId, userId, emoji)
 	if err != nil {
-		println("error", err.Error())
 		return 0, fmt.Errorf("Database error: %w", err)
 	}
 	reactionId, err := result.LastInsertId()
 	if err != nil {
-		println("error", err.Error())
 		return 0, fmt.Errorf("Database error: %w", err)
 	}
 	return reactionId, nil
@@ -27,7 +29,7 @@ func (db *appdbimpl) UncommentMessage(message_Id, user_Id, reactionId int64) err
 	}
 	return nil
 }
-func (db *appdbimpl) GetMessageReactions(messageId, chatId int64) ([]*struct_types.Reaction, error) {
+func (db *appdbimpl) GetMessageReactions(messageId int64) ([]*struct_types.Reaction, error) {
 	query := `
 SELECT r.reaction_id, m.message_id, u.username, r.emoji 
 FROM reactions r

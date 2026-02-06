@@ -18,7 +18,6 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("Not found") // Chat not found
 		}
-		println("error", err.Error())
 		return nil, fmt.Errorf("Database error: %w", err)
 	}
 	// Get members
@@ -26,7 +25,6 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	rows, err := db.c.Query(memberQuery, chatId)
 
 	if err != nil {
-		println("error", err.Error())
 		return nil, fmt.Errorf("Database error: %w", err)
 	}
 	defer rows.Close()
@@ -36,15 +34,13 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	for rows.Next() {
 		var userId int64
 		if err := rows.Scan(&userId); err != nil {
-
-			println("error", err.Error())
 			return nil, fmt.Errorf("Database error: %w", err)
 		}
 		members = append(members, userId)
 	}
 	chat.Members = members
 
-	messageQuery := "SELECT message_id, chat_id, sender_id, content, content_type, sent_at , status FROM messages WHERE chat_id = ? ORDER BY sent_at ASC"
+	messageQuery := "SELECT m.message_id, m.chat_id, u.username, m.content, m.content_type, m.sent_at , m.status FROM messages m JOIN users u on u.user_id = m.sender_id WHERE chat_id = ? ORDER BY sent_at ASC"
 	msgRows, err := db.c.Query(messageQuery, chatId)
 
 	if err != nil {
@@ -61,8 +57,6 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	for msgRows.Next() {
 		var msg struct_types.Message
 		if err := msgRows.Scan(&msg.Message_Id, &msg.Chat_Id, &msg.Sender, &msg.Content, &msg.Content_Type, &msg.Sent_At, &msg.Status); err != nil {
-
-			println("error", err.Error())
 			return nil, fmt.Errorf("Database error: %w", err)
 		}
 		messages = append(messages, &msg)
@@ -202,17 +196,8 @@ func (db *appdbimpl) GetConversation(chatId int64) ([]*struct_types.Message, err
 	}
 
 	var messages []*struct_types.Message
-	for _, message := range dbChat.Messages {
-		messages = append(messages, &struct_types.Message{
-			Message_Id:   message.Message_Id,
-			Chat_Id:      message.Chat_Id,
-			Sender:       message.Sender,
-			Content:      message.Content,
-			Content_Type: message.Content_Type,
-			Sent_At:      message.Sent_At,
-			Status:       message.Status,
-		})
-		reactions, err := db.GetMessageReactions(message.Message_Id, chatId)
+	for i, message := range dbChat.Messages {
+		reactions, err := db.GetMessageReactions(message.Message_Id)
 		if err != nil {
 			return nil, err
 		}
@@ -226,8 +211,8 @@ func (db *appdbimpl) GetConversation(chatId int64) ([]*struct_types.Message, err
 			})
 		}
 
-		message.Reactions = reactionsList
-
+		dbChat.Messages[i].Reactions = reactionsList
+		messages = append(messages, dbChat.Messages[i])
 	}
 
 	return messages, nil

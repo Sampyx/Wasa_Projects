@@ -25,11 +25,12 @@ func (rt *_router) Handler() http.Handler {
 	rt.router.DELETE("/chats/:chatId/messages/:messageId/reactions", rt.uncommentMessage)
 	rt.router.POST("/chats/:chatId/messages/:messageId/reactions", rt.commentMessage)
 	rt.router.POST("/chats", rt.startNewChat)
-	rt.router.POST("/chats/:chatId/messages/:messageId/read", rt.messageRead)
+	rt.router.PATCH("/chats/:chatId/messages/read", rt.messageRead)
 	// Group routes
 	rt.router.POST("/groups", rt.createGroup)
 	rt.router.PUT("/groups/:groupId/members", rt.addToGroup)
 	rt.router.DELETE("/groups/:groupId/members", rt.leaveGroup)
+	rt.router.GET("/groups/:groupId/members", rt.getGroupMembers)
 	rt.router.PUT("/groups/:groupId/name", rt.setGroupName)
 	rt.router.PUT("/groups/:groupId/photo", rt.setGroupPhoto)
 

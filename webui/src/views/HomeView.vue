@@ -14,8 +14,8 @@ export default {
 			imageData: null,
 			imageName: '',
 			sending: false,
-			myUsername: localStorage.getItem('username'),
-			myUserId: localStorage.getItem('authToken'),
+			myUsername: sessionStorage.getItem('username'),
+			myUserId: sessionStorage.getItem('authToken'),
 			// search / group UI
 			searchQuery: '',
 			searching: false,
@@ -34,21 +34,66 @@ export default {
 			groupSearchTimer: null,
 			createGroupError: null,
 			createGroupSuccess: null,
+			// group settings
+			showGroupSettings: false,
+			groupEditName: '',
+			groupEditPhoto: '',
+			groupEditPhotoFile: null,
+			groupMembers: [],
+			groupMembersLoading: false,
+			groupMembersError: null,
+			groupMemberSearchQuery: '',
+			groupMemberSearching: false,
+			groupMemberSearchResults: [],
+			groupMemberSearchTimer: null,
+			groupSettingsError: null,
+			groupSettingsSuccess: null,
+			// reactions
+			reactionPickerFor: null,
+			reactionOptions: ['👍','❤️','😂','😮','😢','🎉','🔥','👏'],
+			// polling
+			pollTimer: null,
+			pollIntervalMs: 2000,
 		}
 	},
 	async mounted() {
 		await this.getConversations();
+		this.startPolling();
+	},
+	beforeUnmount() {
+		this.stopPolling();
 	},
 	methods: {
-		async getConversations() {
-			this.loading = true;
+		startPolling() {
+			this.stopPolling();
+			this.pollTimer = setInterval(() => {
+				this.getConversations(true);
+				this.refreshActiveChat();
+			}, this.pollIntervalMs);
+		},
+		stopPolling() {
+			if (this.pollTimer) {
+				clearInterval(this.pollTimer);
+				this.pollTimer = null;
+			}
+		},
+		async refreshActiveChat() {
+			if (!this.selectedConversation) return;
+			await this.getConversation(this.selectedConversation.Chat_Id);
+		},
+		async getConversations(silent = false) {
+			if (!silent) {
+				this.loading = true;
+			}
 			try {
 				const response = await axios.get('/chats');
 				this.conversations = response.data;
 			} catch (e) {
 				this.errormsg = e.response ? (e.response.data.message || JSON.stringify(e.response.data)) : e.message;
 			} finally {
-				this.loading = false;
+				if (!silent) {
+					this.loading = false;
+				}
 			}
 		},
 		openGroupModal() {
@@ -130,6 +175,15 @@ export default {
 				this.searchTimer = null;
 			}
 		},
+		async markMessagesAsRead() {
+			if (!this.selectedConversation) return;
+			try {
+				await axios.patch(`/chats/${this.selectedConversation.Chat_Id}/read`);
+				await this.getConversations();
+			} catch (e) {
+				console.error('Mark messages as read failed', e);
+			}
+		},
 		async startPrivateChat(userId) {
 			try {
 				const resp = await axios.post('/chats', { user_id: userId });
@@ -180,14 +234,124 @@ export default {
 		},
 		async selectConversation(conv) {
 			this.selectedConversation = conv;
+			this.showGroupSettings = false;
 			await this.getConversation(conv.Chat_Id);
 		},
 		async getConversation(conversationId) {
 			try {
 				const response = await axios.get(`/chats/${conversationId}/messages`);
 				this.chatMessages = response.data;
+				this.reactionPickerFor = null;
+				await this.markMessagesAsRead();
 			} catch (e) {
 				this.errormsg = e.response ? e.response.data.message : e.message;
+			}
+		},
+		openGroupSettings() {
+			if (!this.selectedConversation || this.selectedConversation.Chat_Type !== 'group') return;
+			this.groupEditName = this.selectedConversation.Chat_Name || '';
+			this.groupEditPhoto = this.selectedConversation.Photo_url || '';
+			this.groupEditPhotoFile = null;
+			this.groupMemberSearchQuery = '';
+			this.groupMemberSearchResults = [];
+			this.groupSettingsError = null;
+			this.groupSettingsSuccess = null;
+			this.showGroupSettings = true;
+			this.loadGroupMembers();
+		},
+		closeGroupSettings() {
+			this.showGroupSettings = false;
+			if (this.groupMemberSearchTimer) {
+				clearTimeout(this.groupMemberSearchTimer);
+				this.groupMemberSearchTimer = null;
+			}
+		},
+		async loadGroupMembers() {
+			if (!this.selectedConversation) return;
+			this.groupMembersLoading = true;
+			this.groupMembersError = null;
+			try {
+				const resp = await axios.get(`/groups/${this.selectedConversation.Chat_Id}/members?chat_id=${this.selectedConversation.Chat_Id}`);
+				this.groupMembers = resp.data || [];
+			} catch (e) {
+				this.groupMembersError = e.response ? (e.response.data || e.response.statusText) : e.message;
+			} finally {
+				this.groupMembersLoading = false;
+			}
+		},
+		onGroupEditPhotoSelected(e) {
+			const file = e.target.files && e.target.files[0];
+			if (!file) return;
+			this.groupEditPhotoFile = file.name;
+			const reader = new FileReader();
+			reader.onload = (ev) => { this.groupEditPhoto = ev.target.result; };
+			reader.readAsDataURL(file);
+		},
+		async saveGroupSettings() {
+			if (!this.selectedConversation) return;
+			this.groupSettingsError = null;
+			this.groupSettingsSuccess = null;
+			const chatId = this.selectedConversation.Chat_Id;
+			try {
+				if (this.groupEditName && this.groupEditName.trim() !== this.selectedConversation.Chat_Name) {
+					await axios.put(`/groups/${chatId}/name?chat_id=${chatId}`, { group_name: this.groupEditName.trim() });
+				}
+				if (this.groupEditPhoto && this.groupEditPhoto !== this.selectedConversation.Photo_url) {
+					await axios.put(`/groups/${chatId}/photo?chat_id=${chatId}`, { group_icon: this.groupEditPhoto });
+				}
+				this.groupSettingsSuccess = 'Group updated';
+				await this.getConversations();
+			} catch (e) {
+				this.groupSettingsError = e.response ? (e.response.data || e.response.statusText) : e.message;
+			}
+		},
+		scheduleGroupMemberSearch() {
+			if (!this.groupMemberSearchQuery || this.groupMemberSearchQuery.trim().length === 0) {
+				this.groupMemberSearchResults = [];
+				if (this.groupMemberSearchTimer) {
+					clearTimeout(this.groupMemberSearchTimer);
+					this.groupMemberSearchTimer = null;
+				}
+			} else {
+				if (this.groupMemberSearchTimer) {
+					clearTimeout(this.groupMemberSearchTimer);
+				}
+				this.groupMemberSearchTimer = setTimeout(() => {
+					this.doGroupMemberSearch();
+					this.groupMemberSearchTimer = null;
+				}, this.searchDebounceMs);
+			}
+		},
+		async doGroupMemberSearch() {
+			if (!this.groupMemberSearchQuery || this.groupMemberSearchQuery.trim().length < 1) return;
+			this.groupMemberSearching = true;
+			try {
+				const resp = await axios.get(`/search/users?query=${encodeURIComponent(this.groupMemberSearchQuery.trim())}`);
+				this.groupMemberSearchResults = resp.data || [];
+			} catch (e) {
+				console.error('Group member search failed', e);
+			} finally {
+				this.groupMemberSearching = false;
+			}
+		},
+		async addGroupMember(userId) {
+			if (!this.selectedConversation) return;
+			this.groupSettingsError = null;
+			try {
+				await axios.put(`/groups/${this.selectedConversation.Chat_Id}/members?chat_id=${this.selectedConversation.Chat_Id}`, { user_id: userId });
+				await this.loadGroupMembers();
+			} catch (e) {
+				this.groupSettingsError = e.response ? (e.response.data || e.response.statusText) : e.message;
+			}
+		},
+		async removeGroupMember(userId) {
+			if (!this.selectedConversation) return;
+			this.groupSettingsError = null;
+			try {
+				await axios.delete(`/groups/${this.selectedConversation.Chat_Id}/members?chat_id=${this.selectedConversation.Chat_Id}&user_id=${userId}`);
+				await this.loadGroupMembers();
+			} catch (e) {
+				this.groupSettingsError = e.response ? (e.response.data || e.response.statusText) : e.message;
 			}
 		},
 		async sendMessage() {
@@ -230,9 +394,58 @@ export default {
 			return new Date(dateStr).toLocaleString([], { hour: '2-digit', minute: '2-digit' });
 
 		},
+		getReactionSummary(msg) {
+			const reactions = msg.Reactions || [];
+			const map = new Map();
+			reactions.forEach((r) => {
+				const key = r.Emoji;
+				if (!map.has(key)) {
+					map.set(key, { emoji: key, count: 0, users: [], myReactionId: null });
+				}
+				const entry = map.get(key);
+				entry.count += 1;
+				entry.users.push(r.Username);
+				if (r.Username === this.myUsername) {
+					entry.myReactionId = r.Reaction_Id;
+				}
+			});
+			return Array.from(map.values());
+		},
+		getMyReaction(msg) {
+			const reactions = msg.Reactions || [];
+			return reactions.find((r) => r.Username === this.myUsername) || null;
+		},
+		async toggleReaction(msg, emoji) {
+			if (!this.selectedConversation) return;
+			const myReaction = this.getMyReaction(msg);
+			if (myReaction && myReaction.Emoji === emoji) {
+				await this.removeReaction(msg, myReaction.Reaction_Id);
+				return;
+			}
+			if (myReaction) {
+				await this.removeReaction(msg, myReaction.Reaction_Id);
+			}
+			await this.addReaction(msg, emoji);
+		},
+		async addReaction(msg, emoji) {
+			try {
+				await axios.post(`/chats/${this.selectedConversation.Chat_Id}/messages/${msg.Message_Id}/reactions`, { emoji });
+				await this.getConversation(this.selectedConversation.Chat_Id);
+			} catch (e) {
+				console.error('Add reaction failed', e);
+			}
+		},
+		async removeReaction(msg, reactionId) {
+			try {
+				await axios.delete(`/chats/${this.selectedConversation.Chat_Id}/messages/${msg.Message_Id}/reactions?reactionId=${reactionId}`);
+				await this.getConversation(this.selectedConversation.Chat_Id);
+			} catch (e) {
+				console.error('Remove reaction failed', e);
+			}
+		},
 		logout() {
-			localStorage.removeItem('authToken');
-			localStorage.removeItem('username');
+			sessionStorage.removeItem('authToken');
+			sessionStorage.removeItem('username');
 			this.$router.push('/login');
 		},
 		ProfileView() {
@@ -329,7 +542,10 @@ export default {
 
         <div v-else class="d-flex flex-column h-100">
           <div class="p-3 bg-white border-bottom shadow-sm">
-            <strong>{{ selectedConversation.Chat_Name }}</strong>
+				<div class="d-flex align-items-center justify-content-between">
+					<strong>{{ selectedConversation.Chat_Name }}</strong>
+					<button v-if="selectedConversation.Chat_Type === 'group'" class="btn btn-sm btn-outline-primary" @click="openGroupSettings">Group settings</button>
+				</div>
           </div>
 
           <div class="flex-grow-1 overflow-auto p-3 d-flex flex-column gap-2">
@@ -337,11 +553,11 @@ export default {
               v-for="msg in chatMessages" 
               :key="msg.Message_Id" 
               class="d-flex flex-column" 
-              :class="msg.Sender === myUsername || msg.Sender === myUserId ? 'align-items-end' : 'align-items-start'"
+              :class="msg.Sender === myUsername  ? 'align-items-end' : 'align-items-start'"
             >
               <div 
                 class="p-2 rounded"
-                :class="msg.Sender === myUsername || msg.Sender === myUserId ? 'bg-primary text-white' : 'bg-white border'"
+                :class="msg.Sender === myUsername ? 'bg-primary text-white' : 'bg-white border'"
                 style="max-width: 75%;"
               >
                 <div v-if="msg.Content_Type === 'text'">{{ msg.Content }}</div>
@@ -349,9 +565,37 @@ export default {
                   <img :src="msg.Content" class="message-image rounded" :alt="'Image from ' + msg.Sender">
                 </div>
               </div>
-              <small class="text-muted" style="font-size: 0.75rem;">
-                {{ formatDate(msg.Sent_At) }}
-              </small>
+					<div class="d-flex align-items-center gap-2 mt-1 reaction-row">
+						<div class="d-flex flex-wrap gap-1">
+							<button
+								v-for="reaction in getReactionSummary(msg)"
+								:key="reaction.emoji"
+								class="btn btn-sm reaction-chip"
+								:class="reaction.myReactionId ? 'reaction-chip-active' : 'reaction-chip-muted'"
+								@click="toggleReaction(msg, reaction.emoji)"
+								:title="reaction.users.join(', ')"
+							>
+								<span>{{ reaction.emoji }}</span>
+								<span class="ms-1">{{ reaction.count }}</span>
+							</button>
+						</div>
+						<div class="position-relative">
+							<button class="btn btn-sm btn-light reaction-add" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">+</button>
+							<div v-if="reactionPickerFor === msg.Message_Id" class="reaction-picker">
+								<button v-for="emoji in reactionOptions" :key="emoji" class="btn btn-sm" @click="toggleReaction(msg, emoji)">{{ emoji }}</button>
+							</div>
+						</div>
+					</div>
+					<small class="text-muted d-flex align-items-center gap-2" style="font-size: 0.75rem;">
+						{{ formatDate(msg.Sent_At) }}
+						<span
+							v-if="msg.Sender === myUsername "
+							class="read-receipt"
+							:class="msg.Status === 'read' ? 'read-receipt-read' : 'read-receipt-sent'"
+						>
+							✓✓
+						</span>
+					</small>
             </div>
           </div>
 
@@ -439,6 +683,69 @@ export default {
         </div>
       </div>
     </div>
+
+	<!-- Group Settings Modal -->
+	<div v-if="showGroupSettings" class="modal-backdrop" @click.self="closeGroupSettings">
+		<div class="modal-dialog modal-search p-3" style="max-width: 620px;">
+			<h5 class="mb-3">Group Settings</h5>
+			<div class="mb-3">
+				<label class="form-label small">Group Name</label>
+				<input v-model="groupEditName" type="text" class="form-control form-control-sm" placeholder="Group name">
+			</div>
+			<div class="mb-3">
+				<label class="form-label small">Group Photo</label>
+				<input type="file" accept="image/*" class="form-control form-control-sm" @change="onGroupEditPhotoSelected">
+				<div v-if="groupEditPhoto" class="mt-2">
+					<img :src="groupEditPhoto" class="rounded" style="max-width: 100px; max-height: 100px; object-fit: cover;" :alt="groupEditPhotoFile">
+				</div>
+			</div>
+			<div class="d-flex justify-content-end gap-2 mb-3">
+				<button class="btn btn-sm btn-outline-secondary" @click="closeGroupSettings">Close</button>
+				<button class="btn btn-sm btn-primary" @click="saveGroupSettings">Save</button>
+			</div>
+			<div v-if="groupSettingsError" class="alert alert-danger alert-sm mb-3" role="alert">
+				{{ groupSettingsError }}
+			</div>
+			<div v-if="groupSettingsSuccess" class="alert alert-success alert-sm mb-3" role="alert">
+				{{ groupSettingsSuccess }}
+			</div>
+
+			<hr>
+			<h6 class="mb-2">Members</h6>
+			<div v-if="groupMembersLoading" class="text-center p-2"><small>Loading members...</small></div>
+			<div v-if="groupMembersError" class="text-danger small mb-2">{{ groupMembersError }}</div>
+			<ul v-if="!groupMembersLoading && groupMembers.length > 0" class="list-group list-group-flush mb-3">
+				<li v-for="m in groupMembers" :key="m.User_Id" class="list-group-item d-flex align-items-center">
+					<div class="me-2">
+						<img v-if="m.Photo_url" :src="m.Photo_url" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;">
+						<div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;font-size:0.7rem;">{{ m.Username.slice(0,2).toUpperCase() }}</div>
+					</div>
+					<div class="flex-grow-1">{{ m.Username }}</div>
+					<button class="btn btn-sm btn-outline-danger" @click="removeGroupMember(m.User_Id)">Remove</button>
+				</li>
+			</ul>
+			<div v-if="!groupMembersLoading && groupMembers.length === 0" class="text-muted small mb-3">No members found</div>
+
+			<div class="mb-2">
+				<label class="form-label small">Add Members</label>
+				<input v-model="groupMemberSearchQuery" type="text" class="form-control form-control-sm" placeholder="Search for users" @input="scheduleGroupMemberSearch" @keyup.enter="doGroupMemberSearch">
+			</div>
+			<div v-if="groupMemberSearchQuery.trim().length > 0" class="border rounded bg-light" style="max-height: 220px; overflow-y: auto;">
+				<div v-if="groupMemberSearching" class="text-center p-2"><small>Searching...</small></div>
+				<ul v-if="!groupMemberSearching && groupMemberSearchResults.length > 0" class="list-group list-group-flush">
+					<li v-for="u in groupMemberSearchResults" :key="u.User_Id" class="list-group-item d-flex align-items-center">
+						<div class="me-2">
+							<img v-if="u.Photo_url" :src="u.Photo_url" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;">
+							<div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;font-size:0.7rem;">{{ u.Username.slice(0,2).toUpperCase() }}</div>
+						</div>
+						<div class="flex-grow-1">{{ u.Username }}</div>
+						<button class="btn btn-sm btn-outline-primary" @click="addGroupMember(u.User_Id)">Add</button>
+					</li>
+				</ul>
+				<div v-if="!groupMemberSearching && groupMemberSearchResults.length === 0" class="text-center text-muted p-2" style="font-size: 0.85rem;">No users found</div>
+			</div>
+		</div>
+	</div>
   </div>
 </template>
 
@@ -473,6 +780,27 @@ export default {
 }
 .msg-status {
 	font-size: 0.9rem;
+}
+
+.read-receipt {
+	font-size: 0.75rem;
+	letter-spacing: -1px;
+}
+
+.read-receipt-sent {
+	color: #6c757d;
+}
+
+.read-receipt-read {
+	color: #0d6efd;
+}
+
+.reaction-add {
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border-radius: 50%;
+	font-weight: 600;
 }
 
 .modal-backdrop {

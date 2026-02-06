@@ -14,7 +14,7 @@ const router = createRouter({
 })
 
 router.beforeEach((to, from, next) => {
-  const isAuthenticated = localStorage.getItem('authToken')
+  const isAuthenticated = sessionStorage.getItem('authToken')
 
   if (to.path === '/login' && isAuthenticated) {
     next('/home')

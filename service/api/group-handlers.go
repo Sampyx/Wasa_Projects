@@ -79,7 +79,17 @@ func (rt *_router) leaveGroup(w http.ResponseWriter, r *http.Request, ps httprou
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
-	userid, err := strconv.Atoi(r.Header.Get("Authorization"))
+
+	userIdStr := queryValues.Get("user_id")
+	var userid int
+	if userIdStr != "" {
+
+		userid, err = strconv.Atoi(userIdStr)
+	} else {
+
+		userid, err = strconv.Atoi(r.Header.Get("Authorization"))
+	}
+
 	if err != nil {
 		http.Error(w, "Invalid user ID", http.StatusBadRequest)
 		return
@@ -89,6 +99,27 @@ func (rt *_router) leaveGroup(w http.ResponseWriter, r *http.Request, ps httprou
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+func (rt *_router) getGroupMembers(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
+	if !checkAuth(w, r) {
+		return
+	}
+	groupId, err := strconv.Atoi(r.URL.Query().Get("chat_id"))
+	if err != nil {
+		http.Error(w, "Invalid group ID", http.StatusBadRequest)
+		return
+	}
+
+	members, err := rt.db.GetGroupMembers(int64(groupId))
+	if err != nil {
+		http.Error(w, "Database error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("content-type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	if encErr := json.NewEncoder(w).Encode(members); encErr != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+	}
 }
 func (rt *_router) setGroupPhoto(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 	if !checkAuth(w, r) {

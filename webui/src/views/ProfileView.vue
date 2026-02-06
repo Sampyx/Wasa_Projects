@@ -4,10 +4,10 @@ import axios from '../services/axios.js'
 export default {
   data() {
     return {
-      userId: localStorage.getItem('authToken') || '',
-      username: localStorage.getItem('username') || '',
-      usernameInput: localStorage.getItem('username') || '',
-      photoPreview: localStorage.getItem('photoURL') || '',
+      userId: sessionStorage.getItem('authToken') || '',
+      username: sessionStorage.getItem('username') || '',
+      usernameInput: sessionStorage.getItem('username') || '',
+      photoPreview: sessionStorage.getItem('photoURL') || '',
       savingName: false,
       savingPhoto: false,
       nameError: null,
@@ -40,7 +40,7 @@ export default {
       try {
         await axios.patch('/settings/username', { username: this.usernameInput })
         this.username = this.usernameInput
-        localStorage.setItem('username', this.username)
+        sessionStorage.setItem('username', this.username)
         this.nameSuccess = 'Username updated successfully.'
       } catch (e) {
         console.error('Failed to update username', e)
@@ -85,7 +85,7 @@ export default {
       this.savingPhoto = true
       try {
         await axios.patch('/settings/photo', { photo_url: this.photoPreview })
-        localStorage.setItem('photoURL', this.photoPreview)
+        sessionStorage.setItem('photoURL', this.photoPreview)
         this.photoSuccess = 'Photo updated successfully.'
       } catch (e) {
         console.error('Failed to update photo', e)
@@ -111,9 +111,9 @@ export default {
       }
     },
     logout() {
-      localStorage.removeItem('authToken')
-      localStorage.removeItem('username')
-      localStorage.removeItem('photoURL')
+      sessionStorage.removeItem('authToken')
+      sessionStorage.removeItem('username')
+      sessionStorage.removeItem('photoURL')
       this.$router.push('/login')
     }
   }

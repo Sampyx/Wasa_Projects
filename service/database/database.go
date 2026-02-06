@@ -63,7 +63,7 @@ type AppDatabase interface {
 
 	GetMessageById(messageId int64) (*struct_types.Message, error)
 	SendMessage(chatId, senderId int64, content, contentType string) (int64, error)
-	DeleteMessage(messageId, chatId int64) error
+	DeleteMessage(messageId, chatId, userId int64) error
 	MessageRead(chatId, userId int64) error
 	ForwardMessage(messageId, sourceChatId, destChatId, senderId int64) (int64, error)
 

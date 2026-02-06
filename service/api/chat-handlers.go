@@ -162,12 +162,12 @@ func (rt *_router) deleteMessage(w http.ResponseWriter, r *http.Request, ps http
 		http.Error(w, "Invalid message ID", http.StatusBadRequest)
 		return
 	}
-	/*userId, err := strconv.Atoi(r.Header.Get("Authorization"))
+	userId, err := strconv.Atoi(r.Header.Get("Authorization"))
 	if err != nil {
 		http.Error(w, "Invalid user ID", http.StatusBadRequest)
 		return
-	}*/
-	if err := rt.db.DeleteMessage(messageId, chatId); err != nil {
+	}
+	if err := rt.db.DeleteMessage(messageId, chatId, int64(userId)); err != nil {
 		http.Error(w, "Database error", http.StatusInternalServerError)
 		return
 	}
@@ -300,6 +300,7 @@ func (rt *_router) messageRead(w http.ResponseWriter, r *http.Request, ps httpro
 	if !checkAuth(w, r) {
 		return
 	}
+
 	chatId, err := strconv.ParseInt(ps.ByName("chatId"), 10, 64)
 	if err != nil {
 		http.Error(w, "Invalid chat ID", http.StatusBadRequest)
@@ -313,9 +314,8 @@ func (rt *_router) messageRead(w http.ResponseWriter, r *http.Request, ps httpro
 	}
 
 	err = rt.db.MessageRead(chatId, userId)
-
 	if err != nil {
-		println(err)
+
 		http.Error(w, "Database error", http.StatusInternalServerError)
 		return
 	}
@@ -325,7 +325,7 @@ func (rt *_router) messageRead(w http.ResponseWriter, r *http.Request, ps httpro
 }
 
 func (rt *_router) searchUsers(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
-	// Authentication check
+
 	if !checkAuth(w, r) {
 		return
 	}

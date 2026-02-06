@@ -40,7 +40,7 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	}
 	chat.Members = members
 
-	messageQuery := "SELECT m.message_id, m.chat_id, u.username, m.content, m.content_type, m.sent_at , m.status FROM messages m JOIN users u on u.user_id = m.sender_id WHERE chat_id = ? ORDER BY sent_at ASC"
+	messageQuery := "SELECT m.message_id, m.chat_id, u.username, u.photo_url, m.content, m.content_type, m.sent_at , m.status FROM messages m JOIN users u on u.user_id = m.sender_id WHERE chat_id = ? ORDER BY sent_at ASC"
 	msgRows, err := db.c.Query(messageQuery, chatId)
 
 	if err != nil {
@@ -56,7 +56,7 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 
 	for msgRows.Next() {
 		var msg struct_types.Message
-		if err := msgRows.Scan(&msg.Message_Id, &msg.Chat_Id, &msg.Sender, &msg.Content, &msg.Content_Type, &msg.Sent_At, &msg.Status); err != nil {
+		if err := msgRows.Scan(&msg.Message_Id, &msg.Chat_Id, &msg.Sender, &msg.Photo_url, &msg.Content, &msg.Content_Type, &msg.Sent_At, &msg.Status); err != nil {
 			return nil, fmt.Errorf("Database error: %w", err)
 		}
 		messages = append(messages, &msg)

@@ -629,13 +629,13 @@ export default {
                 </div>
                 <div v-if="conv.Chat_Type === 'group'" class="flex-grow-1">
                   <div class="text-truncate d-block"><strong>{{ conv.Chat_Name }}</strong></div>  
-                  <div v-if="conv.ContentType === 'text'" class="text-truncate text-muted small">{{ conv.Sender }}:{{ conv.LastMessage }}</div>
+                  <div v-if="conv.ContentType === 'text'" class="text-truncate text-muted small">{{ conv.Sender }}: {{ (conv.LastMessage.length > 12 ? conv.LastMessage.slice(0, 12) + '...' : conv.LastMessage) }}</div>
                   <div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">{{ conv.Sender }}: 📷 Image</div>
                   <div v-else class="text-truncate text-muted small">	No messages yet</div>
                 </div>
                 <div v-else class="flex-grow-1">
                   <strong class="text-truncate d-block">{{ conv.Chat_Name }}</strong>
-                  <div v-if="conv.ContentType === 'text'" class="text-truncate text-muted small">{{ conv.LastMessage }}</div>
+                  <div v-if="conv.ContentType === 'text'" class="text-truncate text-muted small">{{ (conv.LastMessage.length > 12 ? conv.LastMessage.slice(0, 12) + '...' : conv.LastMessage) }}</div>
                   <div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">📷 Image</div>
                   <div v-else class="text-truncate text-muted small">	No messages yet</div>
                 </div>
@@ -649,7 +649,6 @@ export default {
           </div>
         </div>
       </aside>
-
       <main class="col-md-8 col-lg-9 d-flex flex-column bg-light">
         <div v-if="!selectedConversation" class="d-flex flex-grow-1 justify-content-center align-items-center text-muted">
           <p>Select a conversation to start chatting</p>
@@ -690,19 +689,7 @@ export default {
                     </div>
                   </div>
                   <div v-if="msg.Content !== '🚫 This message was deleted'" class="d-flex align-items-center gap-2 mt-1 reaction-row">
-                    <div class="d-flex flex-wrap gap-1">
-                      <button
-                        v-for="reaction in getReactionSummary(msg)"
-                        :key="reaction.emoji"
-                        class="btn btn-sm reaction-chip"
-                        :class="reaction.myReactionId ? 'reaction-chip-active' : 'reaction-chip-muted'"
-                        :title="reaction.users.join(', ')"
-                      >
-                        <span @click.stop="toggleReaction(msg, reaction.emoji)" style="cursor:pointer">{{ reaction.emoji }}</span>
-                        <span class="ms-1" @click.stop="showReactionUsers(msg, reaction.emoji)" style="cursor:pointer">{{ reaction.count }}</span>
-                      </button>
-                    </div>
-                    <div class="d-flex align-items-center gap-2 ms-2 message-actions">
+                    <div class="d-flex align-items-center gap-2 me-2 message-actions">
                       <div class="position-relative">
                         <button class="btn btn-sm btn-light reaction-add" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">+</button>
                         <div v-if="reactionPickerFor === msg.Message_Id" class="reaction-picker">
@@ -714,6 +701,18 @@ export default {
                           <button v-if="msg.Sender === myUsername" class="btn btn-sm btn-light w-100 text-start text-danger mt-1" @click.stop="confirmDeleteFromPicker(msg)">Delete</button>
                         </div>
                       </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                      <button
+                        v-for="reaction in getReactionSummary(msg)"
+                        :key="reaction.emoji"
+                        class="btn btn-sm reaction-chip"
+                        :class="reaction.myReactionId ? 'reaction-chip-active' : 'reaction-chip-muted'"
+                        :title="reaction.users.join(', ')"
+                      >
+                        <span @click.stop="toggleReaction(msg, reaction.emoji)" style="cursor:pointer">{{ reaction.emoji }}</span>
+                        <span class="ms-1" @click.stop="showReactionUsers(msg, reaction.emoji)" style="cursor:pointer">{{ reaction.count }}</span>
+                      </button>
                     </div>
                   </div>
                   <small class="text-muted d-flex align-items-center gap-2" style="font-size: 0.75rem;">
@@ -734,19 +733,7 @@ export default {
                   </div>
                 </div>
                 <div v-if="msg.Content !== '🚫 This message was deleted'" class="d-flex align-items-center gap-2 mt-1 reaction-row">
-                  <div class="d-flex flex-wrap gap-1">
-                    <button
-                      v-for="reaction in getReactionSummary(msg)"
-                      :key="reaction.emoji"
-                      class="btn btn-sm reaction-chip"
-                      :class="reaction.myReactionId ? 'reaction-chip-active' : 'reaction-chip-muted'"
-                      :title="reaction.users.join(', ')"
-                    >
-                      <span @click.stop="toggleReaction(msg, reaction.emoji)" style="cursor:pointer">{{ reaction.emoji }}</span>
-                      <span class="ms-1" @click.stop="showReactionUsers(msg, reaction.emoji)" style="cursor:pointer">{{ reaction.count }}</span>
-                    </button>
-                  </div>
-                  <div class="d-flex align-items-center gap-2 ms-2 message-actions">
+                  <div class="d-flex align-items-center gap-2 me-2 message-actions">
                     <div class="position-relative">
                       <button class="btn btn-sm btn-light reaction-add" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">+</button>
                       <div v-if="reactionPickerFor === msg.Message_Id" class="reaction-picker">
@@ -758,6 +745,18 @@ export default {
                         <button v-if="msg.Sender === myUsername" class="btn btn-sm btn-light w-100 text-start text-danger mt-1" @click.stop="confirmDeleteFromPicker(msg)">Delete</button>
                       </div>
                     </div>
+                  </div>
+                  <div class="d-flex flex-wrap gap-1">
+                    <button
+                      v-for="reaction in getReactionSummary(msg)"
+                      :key="reaction.emoji"
+                      class="btn btn-sm reaction-chip"
+                      :class="reaction.myReactionId ? 'reaction-chip-active' : 'reaction-chip-muted'"
+                      :title="reaction.users.join(', ')"
+                    >
+                      <span @click.stop="toggleReaction(msg, reaction.emoji)" style="cursor:pointer">{{ reaction.emoji }}</span>
+                      <span class="ms-1" @click.stop="showReactionUsers(msg, reaction.emoji)" style="cursor:pointer">{{ reaction.count }}</span>
+                    </button>
                   </div>
                 </div>
                 <small class="text-muted d-flex align-items-center gap-2" style="font-size: 0.75rem;">
@@ -1081,6 +1080,9 @@ export default {
 	to { transform: scale(1); opacity: 1; }
 }
 
+.message-actions {
+	position: relative;
+}
 .message-actions button {
 	margin-left: 6px;
 }
@@ -1088,9 +1090,9 @@ export default {
 /* Message bubble sizing and wrapping */
 .message-bubble {
 	max-width: min(75%, 820px);
-	overflow-wrap: anywhere;
-	word-break: break-word;
-	white-space: pre-wrap;
+	overflow-wrap: break-word;
+	word-break: normal;
+	white-space: pre-line;
 	box-sizing: border-box;
 }
 

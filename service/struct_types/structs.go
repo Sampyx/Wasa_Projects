@@ -20,6 +20,7 @@ type Message struct {
 	Message_Id   int64       `json:"Message_Id"`
 	Chat_Id      int64       `json:"Chat_Id"`
 	Sender       string      `json:"Sender"`
+	Photo_url    string      `json:"Photo_url"`
 	Content      string      `json:"Content"`
 	Content_Type string      `json:"Content_Type"`
 	Sent_At      string      `json:"Sent_At"`

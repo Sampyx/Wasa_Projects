@@ -404,7 +404,7 @@ paths:
         schema:
           type: integer
           description: The unique identifier for the chat.
-    post:
+    patch:
       summary: Mark message as read
       description: Mark a specific message as read by the authenticated user.
       operationId: messageRead

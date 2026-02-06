@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strconv"
 
 	"github.com/Sampyx/Wasa_Projects/service/struct_types"
 )
@@ -40,37 +39,35 @@ func (db *appdbimpl) SendMessage(chatId, senderId int64, content, contentType st
 	return messageId, nil
 }
 
-func (db *appdbimpl) DeleteMessage(messageId, chatId int64) error {
+func (db *appdbimpl) DeleteMessage(messageId, chatId, userId int64) error {
 	msg, err := db.GetMessageById(messageId)
 	if err != nil {
 		return fmt.Errorf("Database error: %w", err)
 	}
-	members, err := db.GetGroupMembers(chatId)
+	user, err := db.GetUserById(userId)
 	if err != nil {
 		return fmt.Errorf("Database error: %w", err)
 	}
-	isMember := false
-	// i need to remove this after testing
-	user_id, err := strconv.ParseInt(msg.Sender, 10, 64)
+	if user.Username != msg.Sender {
+		return fmt.Errorf("User is not the sender of the message")
+	}
+
+	result, err := db.c.Exec("UPDATE messages SET content = '🚫 This message was deleted' WHERE message_id = ? AND chat_id = ?", messageId, chatId)
 	if err != nil {
-	}
-	for _, member := range members {
-		if member.Username == msg.Sender || member.User_Id == user_id {
-			isMember = true
-			break
-		}
-	}
-	if !isMember {
-		return fmt.Errorf("User is not a member of the chat")
-	}
-	_, err2 := db.c.Exec("DELETE FROM messages WHERE message_id = ? AND chat_id = ?", messageId, chatId)
-	if err2 != nil {
 		return fmt.Errorf("Database error: %w", err)
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("Database error: %w", err)
+	}
+	if rows == 0 {
+		return fmt.Errorf("Message not found or not deleted")
 	}
 	return nil
 }
 
 func (db *appdbimpl) MessageRead(chatId, userId int64) error {
+
 	result, err := db.c.Exec("UPDATE messages SET status = 'read' WHERE chat_id = ? AND sender_id != ?", chatId, userId)
 	if err != nil {
 		return fmt.Errorf("Database error: %w", err)
@@ -82,6 +79,7 @@ func (db *appdbimpl) MessageRead(chatId, userId int64) error {
 	if rowsAffected == 0 {
 		return fmt.Errorf("No rows updated - chatId: %d, userId: %d (check if messages exist with sender_id != %d)", chatId, userId, userId)
 	}
+
 	return nil
 }
 func (db *appdbimpl) ForwardMessage(messageId, sourceChatId, destChatId, senderId int64) (int64, error) {
@@ -100,7 +98,7 @@ func (db *appdbimpl) ForwardMessage(messageId, sourceChatId, destChatId, senderI
 }
 func (db *appdbimpl) GetMessageById(messageId int64) (*struct_types.Message, error) {
 	var message struct_types.Message
-	err := db.c.QueryRow("SELECT message_id, chat_id, sender_id, content, content_type, sent_at, status FROM messages WHERE message_id = ?", messageId).
+	err := db.c.QueryRow("SELECT m.message_id, m.chat_id, u.username, m.content, m.content_type, m.sent_at, m.status FROM messages m JOIN users u on u.user_id = m.sender_id WHERE m.message_id = ?", messageId).
 		Scan(&message.Message_Id, &message.Chat_Id, &message.Sender, &message.Content, &message.Content_Type, &message.Sent_At, &message.Status)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

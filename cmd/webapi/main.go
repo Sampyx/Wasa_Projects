@@ -175,9 +175,9 @@ func run() error {
 		// Log the status of this shutdown.
 		switch {
 		// FOR WINDOWS COMPATIBILITY
-		case sig == syscall.SIGINT:
-			//	FOR LINUX/MACOS COMPATIBILITY
-			// case sig == syscall.SIGSTOP:
+		// case sig == syscall.SIGINT:
+		//	FOR LINUX/MACOS COMPATIBILITY
+		case sig == syscall.SIGSTOP:
 			return errors.New("integrity issue caused shutdown")
 		case err != nil:
 			return fmt.Errorf("could not stop server gracefully: %w", err)

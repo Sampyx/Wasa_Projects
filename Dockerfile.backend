@@ -2,17 +2,21 @@ FROM golang:1.23 AS builder
 
 WORKDIR /app
 
-
+# Only download deps first (faster rebuilds)
 COPY go.mod go.sum ./
 RUN go mod download
 
+# Copy the rest of the source
 COPY . .
+
+# Build binary
 RUN go build -o webapi ./cmd/webapi/
 
-FROM debian:bookworm-slim
+# Runtime stage
+FROM golang:1.23
+
 WORKDIR /app
-COPY --from=builder /app/webapi .
+COPY --from=builder /app/webapi ./
 
 EXPOSE 3000
-
 CMD ["./webapi"]

@@ -108,6 +108,17 @@ export default {
 			try {
 				const response = await axios.get('/chats');
 				this.conversations = response.data;
+				// Keep selected conversation display name/icon up-to-date (fix for new chats)
+				if (this.selectedConversation) {
+					const updated = this.conversations.find(c => c.Chat_Id === this.selectedConversation.Chat_Id);
+					if (updated) {
+						this.selectedConversation = Object.assign({}, this.selectedConversation, {
+							Chat_Name: updated.Chat_Name || '',
+							Photo_url: updated.Photo_url || '',
+							Chat_Type: updated.Chat_Type || this.selectedConversation.Chat_Type
+						});
+					}
+				}
 			} catch (e) {
 				this.errormsg = e.response ? (e.response.data.message || JSON.stringify(e.response.data)) : e.message;
 			} finally {
@@ -209,6 +220,9 @@ export default {
 				const resp = await axios.post('/chats', { user_id: userId });
 				await this.getConversations();
 				const newChat = resp.data;
+				// Ensure the UI has a safe default name/photo for the selected conversation (server may not return display fields for private chats)
+				newChat.Chat_Name = newChat.Chat_Name || '';
+				newChat.Photo_url = newChat.Photo_url || '';
 				this.selectedConversation = newChat;
 				this.searchQuery = '';
 				this.searchResults = [];

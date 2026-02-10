@@ -20,7 +20,9 @@ router.beforeEach((to, from, next) => {
     next('/home')
   } else if (to.meta.requiresAuth && !isAuthenticated) {
     next('/login')
-  } else {
+  } else if (to.path === '/profile' && !isAuthenticated) {
+    next('/login')
+  }else {
     next()
   }
 })

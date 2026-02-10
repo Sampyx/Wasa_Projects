@@ -10,10 +10,10 @@ import (
 )
 
 func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
-	query := "SELECT chats.chat_id, chats.chat_type, chats.created_at FROM chats WHERE chat_id = ?"
+	query := "SELECT * FROM chats WHERE chat_id = ?"
 	chat := &struct_types.Chat{}
 
-	err := db.c.QueryRow(query, chatId).Scan(&chat.Chat_Id, &chat.Chat_Type, &chat.Created_At)
+	err := db.c.QueryRow(query, chatId).Scan(&chat.Chat_Id, &chat.Chat_Type, &chat.Chat_Name, &chat.Group_Icon, &chat.Created_At, &chat.Members, &chat.Messages)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("Not found") // Chat not found

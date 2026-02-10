@@ -213,6 +213,8 @@ export default {
 				this.selectedConversation = newChat;
 				this.searchQuery = '';
 				this.searchResults = [];
+				this.selectedConversation.Photo_url = newChat.Photo_url; // in case it wasn't set by getConversations yet
+				this.selectedConversation.Chat_Name = newChat.Chat_Name; // in case it wasn't set by getConversations yet
 				await this.getConversation(newChat.Chat_Id);
 			} catch (e) {
 				console.error('Start chat failed', e);

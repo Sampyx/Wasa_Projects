@@ -92,12 +92,15 @@ func (rt *_router) getConversation(w http.ResponseWriter, r *http.Request, ps ht
 type reqNewMessage struct {
 	Content      string `json:"content"`
 	Content_Type string `json:"content_type"`
+	File_Content string `json:"file_content"`
 }
 
 func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 	if !checkAuth(w, r) {
 		return
 	}
+	// ... code continues -> wait, I cannot use replace like this if I don't give 3-5 lines context
+	// Ah, I need to see the file to replace properly. I will read it first.
 
 	chatId, err := strconv.ParseInt(ps.ByName("chatId"), 10, 64)
 	if err != nil {
@@ -110,7 +113,8 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 		return
 	}
 	// Validate content length: text messages must be between 1 and 1000 chars.
-	if len(newMessage.Content) < 1 {
+	// Allow content to be empty if file_content is present
+	if len(newMessage.Content) < 1 && len(newMessage.File_Content) < 1 {
 		http.Error(w, "Message content length is invalid", http.StatusBadRequest)
 		return
 	}
@@ -121,7 +125,7 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 			return
 		}
 	case "image":
-		if len(newMessage.Content) > 5*1024*1024 {
+		if len(newMessage.File_Content) > 5*1024*1024 {
 			http.Error(w, "Image content too large", http.StatusRequestEntityTooLarge)
 			return
 		}
@@ -135,8 +139,8 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 		http.Error(w, "Invalid user ID", http.StatusBadRequest)
 		return
 	}
+	mssgId, err := rt.db.SendMessage(chatId, int64(userId), newMessage.Content, newMessage.File_Content, newMessage.Content_Type, false)
 
-	mssgId, err := rt.db.SendMessage(chatId, int64(userId), newMessage.Content, newMessage.Content_Type, false)
 	if err != nil {
 		http.Error(w, "Database error", http.StatusInternalServerError)
 		return

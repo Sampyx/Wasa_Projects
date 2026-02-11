@@ -8,8 +8,11 @@ import (
 	"github.com/Sampyx/Wasa_Projects/service/struct_types"
 )
 
-func (db *appdbimpl) SendMessage(chatId, senderId int64, content, contentType string, isForwarded bool) (int64, error) {
-
+func (db *appdbimpl) SendMessage(chatId, senderId int64, content string, fileContent string, contentType string, isForwarded bool) (int64, error) {
+	/* user, err := db.GetUserById(senderId)
+	if err != nil {
+		return 0, fmt.Errorf("Database error: %w", err)
+	} */
 	members, err := db.GetGroupMembers(chatId)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
@@ -24,8 +27,8 @@ func (db *appdbimpl) SendMessage(chatId, senderId int64, content, contentType st
 	if !isMember {
 		return 0, fmt.Errorf("User is not a member of the chat")
 	}
-
-	result, err := db.c.Exec("INSERT INTO messages (chat_id, sender_id, content, content_type, isforwarded) VALUES (?, ?, ?, ?, ?)", chatId, senderId, content, contentType, isForwarded)
+	// change to sender instead of senderId
+	result, err := db.c.Exec("INSERT INTO messages (chat_id, sender_id, content, file_content, content_type, is_forwarded) VALUES (?, ?, ?, ?, ?, ?)", chatId, senderId, content, fileContent, contentType, isForwarded)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
 	}
@@ -64,29 +67,48 @@ func (db *appdbimpl) DeleteMessage(messageId, chatId, userId int64) error {
 }
 
 func (db *appdbimpl) MessageRead(chatId, userId int64) error {
+	// 1. Insert receipts for all messages in this chat NOT sent by the current user
+	_, err := db.c.Exec(`
+		INSERT OR IGNORE INTO message_receipts (message_id, user_id)
+		SELECT message_id, ?
+		FROM messages
+		WHERE chat_id = ? AND sender_id != ?
+	`, userId, chatId, userId)
+	if err != nil {
+		return fmt.Errorf("Database error inserting receipts: %w", err)
+	}
 
-	result, err := db.c.Exec("UPDATE chat_members SET last_read_at = CURRENT_TIMESTAMP WHERE chat_id = ? AND user_id = ?", chatId, userId)
+	// 2. Update status to 'read' for messages where receipt count equals recipient count
+	// Recipient count = (Total Chat Members) - 1 (The Sender)
+	_, err = db.c.Exec(`
+		UPDATE messages
+		SET status = 'read'
+		WHERE chat_id = ? 
+		  AND status = 'received'
+		  AND (
+			  SELECT COUNT(*) 
+			  FROM message_receipts 
+			  WHERE message_receipts.message_id = messages.message_id
+		  ) >= (
+			  (SELECT COUNT(*) FROM chat_members WHERE chat_members.chat_id = messages.chat_id) - 1
+		  )
+	`, chatId)
 	if err != nil {
-		return fmt.Errorf("Database error: %w", err)
-	}
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("Error getting rows affected: %w", err)
-	}
-	if rowsAffected == 0 {
-		return fmt.Errorf("No rows updated - chatId: %d, userId: %d (check if messages exist with sender_id != %d)", chatId, userId, userId)
+		return fmt.Errorf("Database error updating message status: %w", err)
 	}
 
 	return nil
 }
 func (db *appdbimpl) ForwardMessage(messageId, sourceChatId, destChatId, senderId int64) (int64, error) {
 	var content, contentType string
-	err := db.c.QueryRow("SELECT content, content_type FROM messages WHERE message_id = ? AND chat_id = ?", messageId, sourceChatId).Scan(&content, &contentType)
+	var fileContent sql.NullString
+	// Assuming you updated the schema to support file_content retrieval if forwarding keeps it
+	err := db.c.QueryRow("SELECT content, content_type, file_content FROM messages WHERE message_id = ? AND chat_id = ?", messageId, sourceChatId).Scan(&content, &contentType, &fileContent)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
 	}
 
-	newMessageId, err := db.SendMessage(destChatId, senderId, content, contentType, true)
+	newMessageId, err := db.SendMessage(destChatId, senderId, content, fileContent.String, contentType, true)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
 	}

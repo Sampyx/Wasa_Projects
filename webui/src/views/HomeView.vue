@@ -215,7 +215,7 @@ export default {
 				this.searchResults = [];
 				this.selectedConversation.Photo_url = newChat.Photo_url; // in case it wasn't set by getConversations yet
 				this.selectedConversation.Chat_Name = newChat.Chat_Name; // in case it wasn't set by getConversations yet
-				await this.getConversation(newChat.Chat_Id);
+				// await this.getConversation(newChat.Chat_Id);
 			} catch (e) {
 				console.error('Start chat failed', e);
 				this.searchError = e.response ? (e.response.data || e.response.statusText) : e.message;
@@ -389,7 +389,8 @@ export default {
 			try {
 				let message;
 				if (this.imageData) {
-					message = { content: this.imageData, content_type: 'image' };
+					// Support both image and text caption
+					message = { content: this.newMessage || '', file_content: this.imageData, content_type: 'image' };
 				} else {
 					message = { content: this.newMessage, content_type: 'text' };
 				}
@@ -633,13 +634,19 @@ export default {
                 <div v-if="conv.Chat_Type === 'group'" class="flex-grow-1">
                   <div class="text-truncate d-block"><strong>{{ conv.Chat_Name }}</strong></div>  
                   <div v-if="conv.ContentType === 'text'" class="text-truncate text-muted small">{{ conv.Sender }}: {{ (conv.LastMessage.length > 12 ? conv.LastMessage.slice(0, 12) + '...' : conv.LastMessage) }}</div>
-                  <div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">{{ conv.Sender }}: 📷 Image</div>
+                  <div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">
+                      <span v-if="conv.LastMessage && conv.LastMessage.length > 0">{{ conv.Sender }}: 📷 {{ conv.LastMessage }}</span>
+                      <span v-else>{{ conv.Sender }}: 📷 Image</span>
+                  </div>
                   <div v-else class="text-truncate text-muted small">	No messages yet</div>
                 </div>
                 <div v-else class="flex-grow-1">
                   <strong class="text-truncate d-block">{{ conv.Chat_Name }}</strong>
                   <div v-if="conv.ContentType === 'text'" class="text-truncate text-muted small">{{ (conv.LastMessage.length > 12 ? conv.LastMessage.slice(0, 12) + '...' : conv.LastMessage) }}</div>
-                  <div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">📷 Image</div>
+                  <div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">
+                      <span v-if="conv.LastMessage && conv.LastMessage.length > 0">📷 {{ conv.LastMessage }}</span>
+                      <span v-else>📷 Image</span>
+                  </div>
                   <div v-else class="text-truncate text-muted small">	No messages yet</div>
                 </div>
               </div>
@@ -686,10 +693,12 @@ export default {
                 <div>
                   <div class="small text-muted mb-1">{{ msg.Sender }}</div>
                   <div class="p-2 rounded bg-white border message-bubble">
-                    <div v-if="msg.Content_Type === 'text'">{{(msg.IsForwarded ? '🔁 ' : '')}}{{ msg.Content }}</div>
-                    <div v-else-if="msg.Content_Type === 'image'">
-                        <img :src="msg.Content" class="message-image rounded" :alt="'Image from ' + msg.Sender">
+                    <div v-if="msg.Is_Forwarded" class="text-muted small fst-italic mb-1"><i class="bi bi-forward"></i> Forwarded</div>
+                    <div v-if="msg.Content_Type === 'image'">
+                        <img :src="msg.File_Content || msg.Content" class="message-image rounded mb-1" :alt="'Image from ' + msg.Sender">
+                        <div v-if="msg.Content && msg.File_Content">{{ msg.Content }}</div>
                     </div>
+                    <div v-else>{{ msg.Content }}</div>
                   </div>
                   <div v-if="msg.Content !== '🚫 This message was deleted'" class="d-flex align-items-center gap-2 mt-1 reaction-row">
                     <div class="d-flex align-items-center gap-2 me-2 message-actions">
@@ -730,10 +739,12 @@ export default {
                   class="p-2 rounded message-bubble"
                   :class="msg.Sender === myUsername ? 'bg-primary text-white' : 'bg-white border'"
                 >
-                  <div v-if="msg.Content_Type === 'text'">{{ msg.Content }}</div>
-                  <div v-else-if="msg.Content_Type === 'image'">
-                      <img :src="msg.Content" class="message-image rounded" :alt="'Image from ' + msg.Sender">
+                  <div v-if="msg.Is_Forwarded" class="small fst-italic mb-1" :class="msg.Sender === myUsername ? 'text-white-50' : 'text-muted'"><i class="bi bi-forward"></i> Forwarded</div>
+                  <div v-if="msg.Content_Type === 'image'">
+                      <img :src="msg.File_Content || msg.Content" class="message-image rounded mb-1" :alt="'Image from ' + msg.Sender">
+                      <div v-if="msg.Content && msg.File_Content">{{ msg.Content }}</div>
                   </div>
+                  <div v-else>{{ msg.Content }}</div>
                 </div>
                 <div v-if="msg.Content !== '🚫 This message was deleted'" class="d-flex align-items-center gap-2 mt-1 reaction-row">
                   <div class="d-flex align-items-center gap-2 me-2 message-actions">

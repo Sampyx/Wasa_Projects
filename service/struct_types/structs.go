@@ -22,9 +22,11 @@ type Message struct {
 	Sender       string      `json:"Sender"`
 	Photo_url    string      `json:"Photo_url"`
 	Content      string      `json:"Content"`
+	File_Content string      `json:"File_Content"`
 	Content_Type string      `json:"Content_Type"`
 	Sent_At      string      `json:"Sent_At"`
 	Status       string      `json:"Status"`
+	Is_Forwarded bool        `json:"Is_Forwarded"`
 	Reactions    []*Reaction `json:"Reactions"`
 	IsForwarded  bool        `json:"IsForwarded"`
 }

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"sort"
-	"time"
 
 	"github.com/Sampyx/Wasa_Projects/service/struct_types"
 )
@@ -54,47 +53,48 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	defer msgRows.Close()
 
 	var messages []*struct_types.Message
-
-	rows, err_hel := db.c.Query("SELECT user_id FROM message_read WHERE chat_id = ? AND read = 1", chatId)
-	if err_hel != nil {
-		return nil, fmt.Errorf("Database error: %w", err_hel)
-	}
-	defer rows.Close()
-	times := make(map[int64]time.Time)
-	for rows.Next() {
-		var userId int64
-		var lastRead sql.NullTime
-		if err := rows.Scan(&userId, &lastRead); err != nil {
-			return nil, fmt.Errorf("Database error: %w", err)
+	/*
+		rows, err_hel := db.c.Query("SELECT user_id FROM message_read WHERE chat_id = ? AND read = 1", chatId)
+		if err_hel != nil {
+			return nil, fmt.Errorf("Database error: %w", err_hel)
 		}
-		if lastRead.Valid {
-			times[userId] = lastRead.Time
+		defer rows.Close()
+		times := make(map[int64]time.Time)
+		for rows.Next() {
+			var userId int64
+			var lastRead sql.NullTime
+			if err := rows.Scan(&userId, &lastRead); err != nil {
+				return nil, fmt.Errorf("Database error: %w", err)
+			}
+			if lastRead.Valid {
+				times[userId] = lastRead.Time
+			}
 		}
-	}
-
+	*/
 	for msgRows.Next() {
 		var msg struct_types.Message
 		if err := msgRows.Scan(&msg.Message_Id, &msg.Chat_Id, &msg.Sender, &msg.Photo_url, &msg.Content, &msg.Content_Type, &msg.Sent_At, &msg.Status, &msg.IsForwarded); err != nil {
 			return nil, fmt.Errorf("Database error scanning message: %w", err)
 		}
-		for _, memberId := range members {
-			sender, err := db.GetUserByUsername(msg.Sender)
-			if err != nil {
-				return nil, fmt.Errorf("Database error getting user by username: %w", err)
-			}
-			if sender.User_Id == memberId {
-				continue
-			}
-			sentAt, err := time.Parse(time.RFC3339, msg.Sent_At)
-			if err != nil {
-				sentAt, _ = time.Parse("2006-01-02 15:04:05", msg.Sent_At)
-			}
-			if readTime, ok := times[memberId]; ok && readTime.After(sentAt) {
-				msg.Status = "read"
-				break
-			}
+		/*
+			for _, memberId := range members {
+				sender, err := db.GetUserByUsername(msg.Sender)
+				if err != nil {
+					return nil, fmt.Errorf("Database error getting user by username: %w", err)
+				}
+				if sender.User_Id == memberId {
+					continue
+				}
+				sentAt, err := time.Parse(time.RFC3339, msg.Sent_At)
+				if err != nil {
+					sentAt, _ = time.Parse("2006-01-02 15:04:05", msg.Sent_At)
+				}
+				if readTime, ok := times[memberId]; ok && readTime.After(sentAt) {
+					msg.Status = "read"
+					break
+				}
 
-		}
+			}*/
 		messages = append(messages, &msg)
 	}
 	chat.Messages = messages

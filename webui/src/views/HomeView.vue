@@ -686,6 +686,7 @@ export default {
                 <div>
                   <div class="small text-muted mb-1">{{ msg.Sender }}</div>
                   <div class="p-2 rounded bg-white border message-bubble">
+                    <div v-if="msg.Forwarded" class="text-muted small mb-1">Forwarded</div>
                     <div v-if="msg.Content_Type === 'text'">{{ msg.Content }}</div>
                     <div v-else-if="msg.Content_Type === 'image'">
                         <img :src="msg.Content" class="message-image rounded" :alt="'Image from ' + msg.Sender">
@@ -730,6 +731,7 @@ export default {
                   class="p-2 rounded message-bubble"
                   :class="msg.Sender === myUsername ? 'bg-primary text-white' : 'bg-white border'"
                 >
+                  <div v-if="msg.Forwarded" class="text-muted small mb-1">Forwarded</div>
                   <div v-if="msg.Content_Type === 'text'">{{ msg.Content }}</div>
                   <div v-else-if="msg.Content_Type === 'image'">
                       <img :src="msg.Content" class="message-image rounded" :alt="'Image from ' + msg.Sender">

@@ -67,19 +67,55 @@ func (db *appdbimpl) DeleteMessage(messageId, chatId, userId int64) error {
 }
 
 func (db *appdbimpl) MessageRead(chatId, userId int64) error {
-
-	result, err := db.c.Exec("UPDATE messages SET status = 'read' WHERE chat_id = ? AND sender_id != ?", chatId, userId)
+	tx, err := db.c.Begin()
 	if err != nil {
 		return fmt.Errorf("Database error: %w", err)
 	}
-	rowsAffected, err := result.RowsAffected()
+	defer func() { _ = tx.Rollback() }()
+
+	// Insert per-user read entries for messages in the chat where reader is not the sender
+	_, err = tx.Exec("INSERT OR IGNORE INTO message_reads (message_id, user_id) SELECT message_id, ? FROM messages WHERE chat_id = ? AND sender_id != ?", userId, chatId, userId)
 	if err != nil {
-		return fmt.Errorf("Error getting rows affected: %w", err)
-	}
-	if rowsAffected == 0 {
-		return fmt.Errorf("No rows updated - chatId: %d, userId: %d (check if messages exist with sender_id != %d)", chatId, userId, userId)
+		return fmt.Errorf("Database error: %w", err)
 	}
 
+	// For each message that is still 'received', check if all other members have read it and mark as read
+	rows, err := tx.Query("SELECT message_id, sender_id FROM messages WHERE chat_id = ? AND status = 'received'", chatId)
+	if err != nil {
+		return fmt.Errorf("Database error: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var messageId int64
+		var senderId int64
+		if err := rows.Scan(&messageId, &senderId); err != nil {
+			return fmt.Errorf("Database error: %w", err)
+		}
+
+		var needed int64
+		if err := tx.QueryRow("SELECT COUNT(*) FROM chat_members WHERE chat_id = ? AND user_id != ?", chatId, senderId).Scan(&needed); err != nil {
+			return fmt.Errorf("Database error: %w", err)
+		}
+
+		var readCount int64
+		if err := tx.QueryRow("SELECT COUNT(*) FROM message_reads WHERE message_id = ?", messageId).Scan(&readCount); err != nil {
+			return fmt.Errorf("Database error: %w", err)
+		}
+
+		if needed > 0 && readCount >= needed {
+			if _, err := tx.Exec("UPDATE messages SET status = 'read' WHERE message_id = ?", messageId); err != nil {
+				return fmt.Errorf("Database error: %w", err)
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("Database error: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("Database error: %w", err)
+	}
 	return nil
 }
 func (db *appdbimpl) ForwardMessage(messageId, sourceChatId, destChatId, senderId int64) (int64, error) {
@@ -94,12 +130,18 @@ func (db *appdbimpl) ForwardMessage(messageId, sourceChatId, destChatId, senderI
 		return 0, fmt.Errorf("Database error: %w", err)
 	}
 
+	// Mark the forwarded flag on the newly created message so UI can indicate it
+	_, err = db.c.Exec("UPDATE messages SET forwarded = 1 WHERE message_id = ?", newMessageId)
+	if err != nil {
+		return 0, fmt.Errorf("Database error: %w", err)
+	}
+
 	return newMessageId, nil
 }
 func (db *appdbimpl) GetMessageById(messageId int64) (*struct_types.Message, error) {
 	var message struct_types.Message
-	err := db.c.QueryRow("SELECT m.message_id, m.chat_id, u.username, m.content, m.content_type, m.sent_at, m.status FROM messages m JOIN users u on u.user_id = m.sender_id WHERE m.message_id = ?", messageId).
-		Scan(&message.Message_Id, &message.Chat_Id, &message.Sender, &message.Content, &message.Content_Type, &message.Sent_At, &message.Status)
+	err := db.c.QueryRow("SELECT m.message_id, m.chat_id, u.username, m.content, m.content_type, m.sent_at, m.status, m.forwarded FROM messages m JOIN users u on u.user_id = m.sender_id WHERE m.message_id = ?", messageId).
+		Scan(&message.Message_Id, &message.Chat_Id, &message.Sender, &message.Content, &message.Content_Type, &message.Sent_At, &message.Status, &message.Forwarded)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("Not found") // Message not found

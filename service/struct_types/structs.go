@@ -25,6 +25,7 @@ type Message struct {
 	Content_Type string      `json:"Content_Type"`
 	Sent_At      string      `json:"Sent_At"`
 	Status       string      `json:"Status"`
+	Forwarded    bool        `json:"Forwarded"`
 	Reactions    []*Reaction `json:"Reactions"`
 }
 

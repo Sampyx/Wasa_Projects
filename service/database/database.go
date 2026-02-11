@@ -123,6 +123,7 @@ func New(db *sql.DB) (AppDatabase, error) {
 		content_type TEXT NOT NULL CHECK(content_type IN ('text', 'image')),
 		sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 		status TEXT DEFAULT 'received' CHECK(status IN ('received', 'read')),
+		forwarded INTEGER DEFAULT 0,
 		FOREIGN KEY (chat_id) REFERENCES chats(chat_id),
 		FOREIGN KEY (sender_id) REFERENCES users(user_id)
 	);`,
@@ -134,6 +135,14 @@ func New(db *sql.DB) (AppDatabase, error) {
 		emoji TEXT NOT NULL,
 		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 		UNIQUE(message_id, user_id, emoji),
+		FOREIGN KEY (message_id) REFERENCES messages(message_id),
+		FOREIGN KEY (user_id) REFERENCES users(user_id)
+	);`,
+			`CREATE TABLE IF NOT EXISTS message_reads (
+		message_id INTEGER NOT NULL,
+		user_id INTEGER NOT NULL,
+		read_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		PRIMARY KEY (message_id, user_id),
 		FOREIGN KEY (message_id) REFERENCES messages(message_id),
 		FOREIGN KEY (user_id) REFERENCES users(user_id)
 	);`,

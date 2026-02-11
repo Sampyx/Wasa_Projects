@@ -130,15 +130,15 @@ func (db *appdbimpl) StartNewChat(userId1, userId2 int64) (*struct_types.Chat, e
 
 	newChat, err := db.c.Exec("INSERT INTO chats (chat_type) Values ('private')")
 	if err != nil {
-		return nil, fmt.Errorf("Database error: %w", err)
+		return nil, fmt.Errorf("Database error insert: %w", err)
 	}
 	chatID, err := newChat.LastInsertId()
 	if err != nil {
-		return nil, fmt.Errorf("Database error: %w", err)
+		return nil, fmt.Errorf("Database error getting last insert id: %w", err)
 	}
 	_, err = db.c.Exec("INSERT INTO chat_members (chat_id, user_id) VALUES (?, ?), (?, ?)", chatID, userId1, chatID, userId2)
 	if err != nil {
-		return nil, fmt.Errorf("Database error: %w", err)
+		return nil, fmt.Errorf("Database error inserting chat members: %w", err)
 	}
 	return db.GetChatById(chatID)
 }

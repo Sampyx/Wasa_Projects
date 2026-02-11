@@ -210,12 +210,9 @@ export default {
 				const resp = await axios.post('/chats', { user_id: userId });
 				await this.getConversations();
 				const newChat = resp.data;
-				this.selectedConversation = newChat;
 				this.searchQuery = '';
 				this.searchResults = [];
-				this.selectedConversation.Photo_url = newChat.Photo_url; // in case it wasn't set by getConversations yet
-				this.selectedConversation.Chat_Name = newChat.Chat_Name; // in case it wasn't set by getConversations yet
-				// await this.getConversation(newChat.Chat_Id);
+			
 			} catch (e) {
 				console.error('Start chat failed', e);
 				this.searchError = e.response ? (e.response.data || e.response.statusText) : e.message;

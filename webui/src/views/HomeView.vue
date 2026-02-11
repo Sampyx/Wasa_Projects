@@ -199,7 +199,7 @@ export default {
 		async markMessagesAsRead() {
 			if (!this.selectedConversation) return;
 			try {
-				await axios.patch(`/chats/${this.selectedConversation.Chat_Id}/messages/read`);
+				await axios.patch(`/chats/${this.selectedConversation.Chat_Id}/read`);
 				await this.getConversations();
 			} catch (e) {
 				console.error('Mark messages as read failed', e);
@@ -686,6 +686,7 @@ export default {
                 <div>
                   <div class="small text-muted mb-1">{{ msg.Sender }}</div>
                   <div class="p-2 rounded bg-white border message-bubble">
+                    <div v-if="msg.isforwarded || msg.isforwared" class="text-muted small mb-1">Forwarded</div>
                     <div v-if="msg.Content_Type === 'text'">{{ msg.Content }}</div>
                     <div v-else-if="msg.Content_Type === 'image'">
                         <img :src="msg.Content" class="message-image rounded" :alt="'Image from ' + msg.Sender">
@@ -730,6 +731,7 @@ export default {
                   class="p-2 rounded message-bubble"
                   :class="msg.Sender === myUsername ? 'bg-primary text-white' : 'bg-white border'"
                 >
+                  <div v-if="msg.isforwarded || msg.isforwared" class="text-muted small mb-1" :class="msg.Sender === myUsername ? 'text-white' : ''">Forwarded</div>
                   <div v-if="msg.Content_Type === 'text'">{{ msg.Content }}</div>
                   <div v-else-if="msg.Content_Type === 'image'">
                       <img :src="msg.Content" class="message-image rounded" :alt="'Image from ' + msg.Sender">

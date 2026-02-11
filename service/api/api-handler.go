@@ -29,7 +29,7 @@ func (rt *_router) Handler() http.Handler {
 	// Group routes
 	rt.router.POST("/groups", rt.createGroup)
 	rt.router.PUT("/groups/:groupId/members", rt.addToGroup)      // OK
-	rt.router.DELETE("/groups/:groupId/members", rt.leaveGroup)   //OK
+	rt.router.DELETE("/groups/:groupId/members", rt.leaveGroup)   // OK
 	rt.router.GET("/groups/:groupId/members", rt.getGroupMembers) // OK
 	rt.router.PUT("/groups/:groupId/name", rt.setGroupName)       // OK
 	rt.router.PUT("/groups/:groupId/photo", rt.setGroupPhoto)     // OK

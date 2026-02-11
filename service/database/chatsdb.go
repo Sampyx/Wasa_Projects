@@ -80,7 +80,7 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 		for _, memberId := range members {
 			sender, err := db.GetUserByUsername(msg.Sender)
 			if err != nil {
-				return nil, fmt.Errorf("Database error: %w", err)
+				return nil, fmt.Errorf("Database error getting user by username: %w", err)
 			}
 			if sender.User_Id == memberId {
 				continue

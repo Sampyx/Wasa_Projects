@@ -46,7 +46,7 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return chat, nil // No messages found, return chat without messages
+			return chat, nil
 		}
 
 		return nil, fmt.Errorf("Database error: %w", err)
@@ -75,7 +75,7 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	for msgRows.Next() {
 		var msg struct_types.Message
 		if err := msgRows.Scan(&msg.Message_Id, &msg.Chat_Id, &msg.Sender, &msg.Photo_url, &msg.Content, &msg.Content_Type, &msg.Sent_At, &msg.Status, &msg.IsForwarded); err != nil {
-			return nil, fmt.Errorf("Database error: %w", err)
+			return nil, fmt.Errorf("Database error scanning message: %w", err)
 		}
 		for _, memberId := range members {
 			sender, err := db.GetUserByUsername(msg.Sender)

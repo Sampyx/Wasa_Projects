@@ -8,11 +8,8 @@ import (
 	"github.com/Sampyx/Wasa_Projects/service/struct_types"
 )
 
-func (db *appdbimpl) SendMessage(chatId, senderId int64, content, contentType string) (int64, error) {
-	/* user, err := db.GetUserById(senderId)
-	if err != nil {
-		return 0, fmt.Errorf("Database error: %w", err)
-	} */
+func (db *appdbimpl) SendMessage(chatId, senderId int64, content, contentType string, isForwarded bool) (int64, error) {
+
 	members, err := db.GetGroupMembers(chatId)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
@@ -27,8 +24,8 @@ func (db *appdbimpl) SendMessage(chatId, senderId int64, content, contentType st
 	if !isMember {
 		return 0, fmt.Errorf("User is not a member of the chat")
 	}
-	// change to sender instead of senderId
-	result, err := db.c.Exec("INSERT INTO messages (chat_id, sender_id, content, content_type) VALUES (?, ?, ?, ?)", chatId, senderId, content, contentType)
+
+	result, err := db.c.Exec("INSERT INTO messages (chat_id, sender_id, content, content_type, isforwarded) VALUES (?, ?, ?, ?, ?)", chatId, senderId, content, contentType, isForwarded)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
 	}
@@ -68,7 +65,7 @@ func (db *appdbimpl) DeleteMessage(messageId, chatId, userId int64) error {
 
 func (db *appdbimpl) MessageRead(chatId, userId int64) error {
 
-	result, err := db.c.Exec("UPDATE messages SET status = 'read' WHERE chat_id = ? AND sender_id != ?", chatId, userId)
+	result, err := db.c.Exec("UPDATE chat_members SET last_read_at = CURRENT_TIMESTAMP WHERE chat_id = ? AND user_id = ?", chatId, userId)
 	if err != nil {
 		return fmt.Errorf("Database error: %w", err)
 	}
@@ -89,7 +86,7 @@ func (db *appdbimpl) ForwardMessage(messageId, sourceChatId, destChatId, senderI
 		return 0, fmt.Errorf("Database error: %w", err)
 	}
 
-	newMessageId, err := db.SendMessage(destChatId, senderId, content, contentType)
+	newMessageId, err := db.SendMessage(destChatId, senderId, content, contentType, true)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
 	}
@@ -98,8 +95,8 @@ func (db *appdbimpl) ForwardMessage(messageId, sourceChatId, destChatId, senderI
 }
 func (db *appdbimpl) GetMessageById(messageId int64) (*struct_types.Message, error) {
 	var message struct_types.Message
-	err := db.c.QueryRow("SELECT m.message_id, m.chat_id, u.username, m.content, m.content_type, m.sent_at, m.status FROM messages m JOIN users u on u.user_id = m.sender_id WHERE m.message_id = ?", messageId).
-		Scan(&message.Message_Id, &message.Chat_Id, &message.Sender, &message.Content, &message.Content_Type, &message.Sent_At, &message.Status)
+	err := db.c.QueryRow("SELECT m.message_id, m.chat_id, u.username, m.content, m.content_type, m.sent_at, m.status, m.isforwarded FROM messages m JOIN users u on u.user_id = m.sender_id WHERE m.message_id = ?", messageId).
+		Scan(&message.Message_Id, &message.Chat_Id, &message.Sender, &message.Content, &message.Content_Type, &message.Sent_At, &message.Status, &message.IsForwarded)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("Not found") // Message not found

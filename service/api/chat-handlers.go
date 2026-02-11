@@ -136,7 +136,7 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 		return
 	}
 
-	mssgId, err := rt.db.SendMessage(chatId, int64(userId), newMessage.Content, newMessage.Content_Type)
+	mssgId, err := rt.db.SendMessage(chatId, int64(userId), newMessage.Content, newMessage.Content_Type, false)
 	if err != nil {
 		http.Error(w, "Database error", http.StatusInternalServerError)
 		return

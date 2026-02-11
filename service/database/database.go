@@ -62,7 +62,7 @@ type AppDatabase interface {
 	UpdateGroupIcon(chatId int64, icon string) error
 
 	GetMessageById(messageId int64) (*struct_types.Message, error)
-	SendMessage(chatId, senderId int64, content, contentType string) (int64, error)
+	SendMessage(chatId, senderId int64, content, contentType string, isForwarded bool) (int64, error)
 	DeleteMessage(messageId, chatId, userId int64) error
 	MessageRead(chatId, userId int64) error
 	ForwardMessage(messageId, sourceChatId, destChatId, senderId int64) (int64, error)
@@ -110,6 +110,7 @@ func New(db *sql.DB) (AppDatabase, error) {
 		chat_id INTEGER NOT NULL,
 		user_id INTEGER NOT NULL,
 		joined_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		last_read_at DATETIME,
 		PRIMARY KEY (chat_id, user_id),
 		FOREIGN KEY (chat_id) REFERENCES chats(chat_id),
 		FOREIGN KEY (user_id) REFERENCES users(user_id)
@@ -123,6 +124,7 @@ func New(db *sql.DB) (AppDatabase, error) {
 		content_type TEXT NOT NULL CHECK(content_type IN ('text', 'image')),
 		sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 		status TEXT DEFAULT 'received' CHECK(status IN ('received', 'read')),
+		isforwarded BOOLEAN DEFAULT FALSE,
 		FOREIGN KEY (chat_id) REFERENCES chats(chat_id),
 		FOREIGN KEY (sender_id) REFERENCES users(user_id)
 	);`,

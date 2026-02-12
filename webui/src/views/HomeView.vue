@@ -51,6 +51,8 @@ export default {
 			// reactions
 			reactionPickerFor: null,
 			reactionOptions: ['👍','❤️','😂','😮','😢','🎉','🔥','👏'],
+			// reply-to message
+			replyTo: null,
 			// forward/delete UI
 			hoverMessageId: null,
 			showForwardModal: false,
@@ -391,10 +393,14 @@ export default {
 				} else {
 					message = { content: this.newMessage, content_type: 'text' };
 				}
+				if (this.replyTo) {
+					message.reply_to_message_id = this.replyTo.Message_Id;
+				}
 				await axios.post(`/chats/${this.selectedConversation.Chat_Id}/messages`, message);
 				this.newMessage = '';
 				this.imageData = null;
 				this.imageName = '';
+				this.replyTo = null;
 				await this.getConversation(this.selectedConversation.Chat_Id);
 				await this.getConversations();
 			} catch (e) {
@@ -414,6 +420,16 @@ export default {
 		removeImage() {
 			this.imageData = null;
 			this.imageName = '';
+		},
+		startReply(msg) {
+			this.replyTo = msg;
+			this.$nextTick(() => {
+				const input = this.$el.querySelector('input[type="text"]');
+				if (input) input.focus();
+			});
+		},
+		cancelReply() {
+			this.replyTo = null;
 		},
 		formatDate(dateStr) {
 			if (!dateStr) return '';
@@ -691,6 +707,11 @@ export default {
                   <div class="small text-muted mb-1">{{ msg.Sender }}</div>
                   <div class="p-2 rounded bg-white border message-bubble">
                     <div v-if="msg.Is_Forwarded" class="text-muted small fst-italic mb-1"><i class="bi bi-forward"></i> Forwarded</div>
+                    <div v-if="msg.Reply_To_Message_Id" class="reply-snippet small mb-1 border-start ps-2">
+                      <strong>{{ msg.Reply_To_Sender }}</strong>:
+                      <span v-if="msg.Reply_To_Content_Type === 'text'">{{ (msg.Reply_To_Content && msg.Reply_To_Content.length > 40) ? msg.Reply_To_Content.slice(0,40) + '...' : msg.Reply_To_Content }}</span>
+                      <span v-else>📷 Image</span>
+                    </div>
                     <div v-if="msg.Content_Type === 'image'">
                         <img :src="msg.File_Content || msg.Content" class="message-image rounded mb-1" :alt="'Image from ' + msg.Sender">
                         <div v-if="msg.Content && msg.File_Content">{{ msg.Content }}</div>
@@ -707,6 +728,7 @@ export default {
                           </div>
                           <hr class="my-1" />
                           <button class="btn btn-sm btn-light w-100 text-start" @click.stop="reactionPickerFor = null; openForwardModal(msg)">Forward</button>
+                          <button class="btn btn-sm btn-light w-100 text-start" @click.stop="reactionPickerFor = null; startReply(msg)">Reply</button>
                           <button v-if="msg.Sender === myUsername" class="btn btn-sm btn-light w-100 text-start text-danger mt-1" @click.stop="confirmDeleteFromPicker(msg)">Delete</button>
                         </div>
                       </div>
@@ -737,6 +759,11 @@ export default {
                   :class="msg.Sender === myUsername ? 'bg-primary text-white' : 'bg-white border'"
                 >
                   <div v-if="msg.Is_Forwarded" class="small fst-italic mb-1" :class="msg.Sender === myUsername ? 'text-white-50' : 'text-muted'"><i class="bi bi-forward"></i> Forwarded</div>
+                  <div v-if="msg.Reply_To_Message_Id" class="reply-snippet small mb-1 border-start ps-2" :class="msg.Sender === myUsername ? 'text-white-50' : 'text-muted'">
+                    <strong>{{ msg.Reply_To_Sender }}</strong>:
+                    <span v-if="msg.Reply_To_Content_Type === 'text'">{{ (msg.Reply_To_Content && msg.Reply_To_Content.length > 40) ? msg.Reply_To_Content.slice(0,40) + '...' : msg.Reply_To_Content }}</span>
+                    <span v-else>📷 Image</span>
+                  </div>
                   <div v-if="msg.Content_Type === 'image'">
                       <img :src="msg.File_Content || msg.Content" class="message-image rounded mb-1" :alt="'Image from ' + msg.Sender">
                       <div v-if="msg.Content && msg.File_Content">{{ msg.Content }}</div>
@@ -753,6 +780,7 @@ export default {
                         </div>
                         <hr class="my-1" />
                         <button class="btn btn-sm btn-light w-100 text-start" @click.stop="reactionPickerFor = null; openForwardModal(msg)">Forward</button>
+                        <button class="btn btn-sm btn-light w-100 text-start" @click.stop="reactionPickerFor = null; startReply(msg)">Reply</button>
                         <button v-if="msg.Sender === myUsername" class="btn btn-sm btn-light w-100 text-start text-danger mt-1" @click.stop="confirmDeleteFromPicker(msg)">Delete</button>
                       </div>
                     </div>
@@ -785,6 +813,14 @@ export default {
           </div>
 
           <div class="p-3 bg-white border-top">
+            <div v-if="replyTo" class="reply-preview border rounded p-2 mb-2 d-flex justify-content-between align-items-center">
+              <div class="small text-truncate" style="max-width:80%;">
+                <strong>{{ replyTo.Sender }}</strong>:
+                <span v-if="replyTo.Content_Type === 'text'">{{ (replyTo.Content && replyTo.Content.length > 120) ? replyTo.Content.slice(0,120) + '...' : replyTo.Content }}</span>
+                <span v-else>📷 Image</span>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-secondary ms-2" @click="cancelReply">x</button>
+            </div>
             <form class="d-flex gap-2 align-items-center" @submit.prevent="sendMessage">
               <input 
                 v-model="newMessage" 
@@ -1111,6 +1147,15 @@ export default {
 .message-bubble .message-image {
 	max-width: 100%;
 	height: auto;
+}
+
+.reply-snippet {
+	background: rgba(0,0,0,0.03);
+	padding: 4px 8px;
+	border-radius: 4px;
+}
+.reply-preview {
+	background: rgba(0,0,0,0.03);
 }
 
 /* Prevent horizontal scroll of messages container */

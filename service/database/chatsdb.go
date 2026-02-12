@@ -47,7 +47,7 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	}
 	chat.Members = members
 
-	messageQuery := "SELECT m.message_id, m.chat_id, u.username, u.photo_url, m.content, m.file_content, m.content_type, m.sent_at , m.status, m.is_forwarded FROM messages m INNER JOIN users u on u.user_id = m.sender_id WHERE m.chat_id = ? ORDER BY m.sent_at ASC"
+	messageQuery := "SELECT m.message_id, m.chat_id, u.username, u.photo_url, m.content, m.file_content, m.content_type, m.sent_at , m.status, m.is_forwarded, m.reply_to_message_id FROM messages m INNER JOIN users u on u.user_id = m.sender_id WHERE m.chat_id = ? ORDER BY m.sent_at ASC"
 	msgRows, err := db.c.Query(messageQuery, chatId)
 
 	if err != nil {
@@ -61,14 +61,25 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 
 	var messages []*struct_types.Message
 	var fileContent sql.NullString
+	var replyTo sql.NullInt64
 
 	for msgRows.Next() {
 		var msg struct_types.Message
-		if err := msgRows.Scan(&msg.Message_Id, &msg.Chat_Id, &msg.Sender, &msg.Photo_url, &msg.Content, &fileContent, &msg.Content_Type, &msg.Sent_At, &msg.Status, &msg.Is_Forwarded); err != nil {
+		if err := msgRows.Scan(&msg.Message_Id, &msg.Chat_Id, &msg.Sender, &msg.Photo_url, &msg.Content, &fileContent, &msg.Content_Type, &msg.Sent_At, &msg.Status, &msg.Is_Forwarded, &replyTo); err != nil {
 			return nil, fmt.Errorf("Database error: %w", err)
 		}
 		if fileContent.Valid {
 			msg.File_Content = fileContent.String
+		}
+		// If this message replies to another, fetch a small preview
+		if replyTo.Valid {
+			if rm, err := db.GetMessageById(replyTo.Int64); err == nil {
+				id := replyTo.Int64
+				msg.Reply_To_Message_Id = &id
+				msg.Reply_To_Content = &rm.Content
+				msg.Reply_To_Content_Type = &rm.Content_Type
+				msg.Reply_To_Sender = &rm.Sender
+			}
 		}
 		messages = append(messages, &msg)
 	}

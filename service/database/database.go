@@ -62,7 +62,7 @@ type AppDatabase interface {
 	UpdateGroupIcon(chatId int64, icon string) error
 
 	GetMessageById(messageId int64) (*struct_types.Message, error)
-	SendMessage(chatId, senderId int64, content string, fileContent string, contentType string, isForwarded bool) (int64, error)
+	SendMessage(chatId, senderId int64, content string, fileContent string, contentType string, isForwarded bool, replyTo *int64) (int64, error)
 	DeleteMessage(messageId, chatId, userId int64) error
 	MessageRead(chatId, userId int64) error
 	ForwardMessage(messageId, sourceChatId, destChatId, senderId int64) (int64, error)
@@ -163,6 +163,8 @@ func New(db *sql.DB) (AppDatabase, error) {
 	// Manual migration for existing tables (ignoring errors if columns exist)
 	_, _ = db.Exec("ALTER TABLE messages ADD COLUMN is_forwarded BOOLEAN DEFAULT 0;")
 	_, _ = db.Exec("ALTER TABLE messages ADD COLUMN file_content TEXT;")
+	// Add reply_to column to support message replies
+	_, _ = db.Exec("ALTER TABLE messages ADD COLUMN reply_to_message_id INTEGER;")
 	// Create message_receipts if not exists (in case users/chats tables existed but this one didnt)
 	_, _ = db.Exec(`CREATE TABLE IF NOT EXISTS message_receipts (
 		receipt_id INTEGER PRIMARY KEY AUTOINCREMENT,

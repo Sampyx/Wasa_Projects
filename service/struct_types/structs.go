@@ -17,18 +17,23 @@ type Chat struct {
 }
 
 type Message struct {
-	Message_Id   int64       `json:"Message_Id"`
-	Chat_Id      int64       `json:"Chat_Id"`
-	Sender       string      `json:"Sender"`
-	Photo_url    string      `json:"Photo_url"`
-	Content      string      `json:"Content"`
-	File_Content string      `json:"File_Content"`
-	Content_Type string      `json:"Content_Type"`
-	Sent_At      string      `json:"Sent_At"`
-	Status       string      `json:"Status"`
-	Is_Forwarded bool        `json:"Is_Forwarded"`
-	Reactions    []*Reaction `json:"Reactions"`
-	IsForwarded  bool        `json:"IsForwarded"`
+	Message_Id   int64  `json:"Message_Id"`
+	Chat_Id      int64  `json:"Chat_Id"`
+	Sender       string `json:"Sender"`
+	Photo_url    string `json:"Photo_url"`
+	Content      string `json:"Content"`
+	File_Content string `json:"File_Content"`
+	Content_Type string `json:"Content_Type"`
+	// Reply fields (optional)
+	Reply_To_Message_Id   *int64      `json:"Reply_To_Message_Id,omitempty"`
+	Reply_To_Content      *string     `json:"Reply_To_Content,omitempty"`
+	Reply_To_Content_Type *string     `json:"Reply_To_Content_Type,omitempty"`
+	Reply_To_Sender       *string     `json:"Reply_To_Sender,omitempty"`
+	Sent_At               string      `json:"Sent_At"`
+	Status                string      `json:"Status"`
+	Is_Forwarded          bool        `json:"Is_Forwarded"`
+	Reactions             []*Reaction `json:"Reactions"`
+	IsForwarded           bool        `json:"IsForwarded"`
 }
 
 type Reaction struct {

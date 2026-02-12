@@ -8,7 +8,7 @@ import (
 	"github.com/Sampyx/Wasa_Projects/service/struct_types"
 )
 
-func (db *appdbimpl) SendMessage(chatId, senderId int64, content string, fileContent string, contentType string, isForwarded bool) (int64, error) {
+func (db *appdbimpl) SendMessage(chatId, senderId int64, content string, fileContent string, contentType string, isForwarded bool, replyTo *int64) (int64, error) {
 	/* user, err := db.GetUserById(senderId)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
@@ -28,7 +28,7 @@ func (db *appdbimpl) SendMessage(chatId, senderId int64, content string, fileCon
 		return 0, fmt.Errorf("User is not a member of the chat")
 	}
 	// change to sender instead of senderId
-	result, err := db.c.Exec("INSERT INTO messages (chat_id, sender_id, content, file_content, content_type, is_forwarded) VALUES (?, ?, ?, ?, ?, ?)", chatId, senderId, content, fileContent, contentType, isForwarded)
+	result, err := db.c.Exec("INSERT INTO messages (chat_id, sender_id, content, file_content, content_type, is_forwarded, reply_to_message_id) VALUES (?, ?, ?, ?, ?, ?, ?)", chatId, senderId, content, fileContent, contentType, isForwarded, replyTo)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
 	}
@@ -108,7 +108,7 @@ func (db *appdbimpl) ForwardMessage(messageId, sourceChatId, destChatId, senderI
 		return 0, fmt.Errorf("Database error: %w", err)
 	}
 
-	newMessageId, err := db.SendMessage(destChatId, senderId, content, fileContent.String, contentType, true)
+	newMessageId, err := db.SendMessage(destChatId, senderId, content, fileContent.String, contentType, true, nil)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
 	}
@@ -117,13 +117,26 @@ func (db *appdbimpl) ForwardMessage(messageId, sourceChatId, destChatId, senderI
 }
 func (db *appdbimpl) GetMessageById(messageId int64) (*struct_types.Message, error) {
 	var message struct_types.Message
-	err := db.c.QueryRow("SELECT m.message_id, m.chat_id, u.username, m.content, m.content_type, m.sent_at, m.status, m.isforwarded FROM messages m JOIN users u on u.user_id = m.sender_id WHERE m.message_id = ?", messageId).
-		Scan(&message.Message_Id, &message.Chat_Id, &message.Sender, &message.Content, &message.Content_Type, &message.Sent_At, &message.Status, &message.IsForwarded)
+	var fileContent sql.NullString
+	var replyTo sql.NullInt64
+	var photoURL sql.NullString
+	err := db.c.QueryRow("SELECT m.message_id, m.chat_id, u.username, u.photo_url, m.content, m.file_content, m.content_type, m.sent_at, m.status, m.isforwarded, m.reply_to_message_id FROM messages m JOIN users u on u.user_id = m.sender_id WHERE m.message_id = ?", messageId).
+		Scan(&message.Message_Id, &message.Chat_Id, &message.Sender, &photoURL, &message.Content, &fileContent, &message.Content_Type, &message.Sent_At, &message.Status, &message.IsForwarded, &replyTo)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("Not found") // Message not found
 		}
 		return nil, fmt.Errorf("Database error: %w", err)
+	}
+	if fileContent.Valid {
+		message.File_Content = fileContent.String
+	}
+	if photoURL.Valid {
+		message.Photo_url = photoURL.String
+	}
+	if replyTo.Valid {
+		id := replyTo.Int64
+		message.Reply_To_Message_Id = &id
 	}
 	return &message, nil
 }

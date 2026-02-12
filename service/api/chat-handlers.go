@@ -90,9 +90,10 @@ func (rt *_router) getConversation(w http.ResponseWriter, r *http.Request, ps ht
 }
 
 type reqNewMessage struct {
-	Content      string `json:"content"`
-	Content_Type string `json:"content_type"`
-	File_Content string `json:"file_content"`
+	Content             string `json:"content"`
+	Content_Type        string `json:"content_type"`
+	File_Content        string `json:"file_content"`
+	Reply_To_Message_Id *int64 `json:"reply_to_message_id,omitempty"`
 }
 
 func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
@@ -139,7 +140,7 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 		http.Error(w, "Invalid user ID", http.StatusBadRequest)
 		return
 	}
-	mssgId, err := rt.db.SendMessage(chatId, int64(userId), newMessage.Content, newMessage.File_Content, newMessage.Content_Type, false)
+	mssgId, err := rt.db.SendMessage(chatId, int64(userId), newMessage.Content, newMessage.File_Content, newMessage.Content_Type, false, newMessage.Reply_To_Message_Id)
 
 	if err != nil {
 		http.Error(w, "Database error", http.StatusInternalServerError)

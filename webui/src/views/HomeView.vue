@@ -688,7 +688,7 @@ export default {
                 <div>
                   <div class="small text-muted mb-1">{{ msg.Sender }}</div>
                   <div class="p-2 rounded bg-white border message-bubble">
-                    <div v-if="msg.Is_Forwarded" class="text-muted small fst-italic mb-1"><i class="bi bi-forward" /> Forwarded</div>
+                    <div v-if="msg.Is_Forwarded" class="text-muted small fst-italic mb-1"><i class="bi bi-forward"></i> Forwarded</div>
                     <div v-if="msg.Content_Type === 'image'">
                       <img :src="msg.File_Content || msg.Content" class="message-image rounded mb-1" :alt="'Image from ' + msg.Sender">
                       <div v-if="msg.Content && msg.File_Content">{{ msg.Content }}</div>
@@ -734,7 +734,7 @@ export default {
                   class="p-2 rounded message-bubble"
                   :class="msg.Sender === myUsername ? 'bg-primary text-white' : 'bg-white border'"
                 >
-                  <div v-if="msg.Is_Forwarded" class="small fst-italic mb-1" :class="msg.Sender === myUsername ? 'text-white-50' : 'text-muted'"><i class="bi bi-forward" /> Forwarded</div>
+                  <div v-if="msg.Is_Forwarded" class="small fst-italic mb-1" :class="msg.Sender === myUsername ? 'text-white-50' : 'text-muted'"><i class="bi bi-forward"></i> Forwarded</div>
                   <div v-if="msg.Content_Type === 'image'">
                     <img :src="msg.File_Content || msg.Content" class="message-image rounded mb-1" :alt="'Image from ' + msg.Sender">
                     <div v-if="msg.Content && msg.File_Content">{{ msg.Content }}</div>
@@ -958,13 +958,11 @@ export default {
                 </div>
                 <div>{{ u.Username }}</div>
               </div>
-              <div>{{ u.Username }}</div>
-            </div>
-            <button class="btn btn-sm btn-primary" @click="forwardToUser(u)">Start chat & Forward</button>
-          </li>
-        </ul>
-        <div v-if="!forwardSearching && forwardSearchResults.length === 0" class="text-center text-muted p-2" style="font-size: 0.85rem;">No users found</div>
-      </div>
+              <button class="btn btn-sm btn-primary" @click="forwardToUser(u)">Start chat & Forward</button>
+            </li>
+          </ul>
+          <div v-if="!forwardSearching && forwardSearchResults.length === 0" class="text-center text-muted p-2" style="font-size: 0.85rem;">No users found</div>
+        </div>
       <div v-if="forwardError" class="alert alert-danger small mt-2">{{ forwardError }}</div>
       <div class="d-flex justify-content-end gap-2 mt-3">
         <button class="btn btn-sm btn-secondary" @click="closeForwardModal">Close</button>

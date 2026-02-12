@@ -16,7 +16,7 @@ export default {
 			sending: false,
 			myUsername: sessionStorage.getItem('username'),
 			myUserId: sessionStorage.getItem('authToken'),
-			// search / group UI
+		
 			searchQuery: '',
 			searching: false,
 			searchResults: [],
@@ -34,7 +34,7 @@ export default {
 			groupSearchTimer: null,
 			createGroupError: null,
 			createGroupSuccess: null,
-			// group settings
+			
 			showGroupSettings: false,
 			groupEditName: '',
 			groupEditPhoto: '',
@@ -48,12 +48,13 @@ export default {
 			groupMemberSearchTimer: null,
 			groupSettingsError: null,
 			groupSettingsSuccess: null,
-			// reactions
+		
 			reactionPickerFor: null,
 			reactionOptions: ['👍','❤️','😂','😮','😢','🎉','🔥','👏'],
-			// reply-to message
+		
 			replyTo: null,
-			// forward/delete UI
+			// membership flag — true when current user is part of the selected chat
+			isMemberInSelectedChat: true,
 			hoverMessageId: null,
 			showForwardModal: false,
 			forwardMessage: null,
@@ -63,7 +64,7 @@ export default {
 			forwardSearchTimer: null,
 			forwardError: null,
 			forwardSuccess: null,
-			// polling
+			
 			pollTimer: null,
 			pollIntervalMs: 6000,
 		}
@@ -92,15 +93,20 @@ export default {
 		async refreshActiveChat() {
 			if (!this.selectedConversation) return;
 			await this.getConversation(this.selectedConversation.Chat_Id);
+			// Also refresh membership for active group so UI updates if user is kicked
+			if (this.selectedConversation && this.selectedConversation.Chat_Type === 'group') {
+				await this.loadGroupMembers();
+				this.isMemberInSelectedChat = (this.groupMembers || []).some(m => Number(m.User_Id) === Number(this.myUserId));
+			}
 		},
-		// Scroll messages container to the bottom
+		
 		scrollChatToBottom() {
 			const el = this.$refs.messagesContainer;
 			if (!el) return;
 			try {
 				el.scrollTop = el.scrollHeight;
 			} catch (e) {
-				// ignore
+				
 			}
 		},
 		async getConversations(silent = false) {
@@ -178,9 +184,9 @@ export default {
 				}, this.searchDebounceMs);
 			}
 		},
-		// Debounced auto-search: call this on input
+		
 		scheduleSearch() {
-			// if cleared, reset results
+		
 			if (!this.searchQuery || this.searchQuery.trim().length === 0) {
 				this.searchResults = [];
 				this.cancelScheduledSearch();
@@ -265,7 +271,13 @@ export default {
 				this.chatMessages = response.data;
 				this.reactionPickerFor = null;
 				await this.markMessagesAsRead();
-				// Ensure the messages container scrolls to the bottom once rendered (and again shortly to account for images)
+				// Refresh membership for groups so UI is correct when user is removed
+				if (this.selectedConversation && this.selectedConversation.Chat_Type === 'group') {
+					await this.loadGroupMembers();
+					this.isMemberInSelectedChat = (this.groupMembers || []).some(m => Number(m.User_Id) === Number(this.myUserId));
+				} else {
+					this.isMemberInSelectedChat = true;
+				}
 				this.$nextTick(() => {
 					this.scrollChatToBottom();
 					setTimeout(() => this.scrollChatToBottom(), 120);
@@ -300,8 +312,12 @@ export default {
 			try {
 				const resp = await axios.get(`/groups/${this.selectedConversation.Chat_Id}/members?chat_id=${this.selectedConversation.Chat_Id}`);
 				this.groupMembers = resp.data || [];
+				// Update membership flag immediately
+				this.isMemberInSelectedChat = (this.groupMembers || []).some(m => Number(m.User_Id) === Number(this.myUserId));
 			} catch (e) {
 				this.groupMembersError = e.response ? (e.response.data || e.response.statusText) : e.message;
+				// If loading members fails, mark as non-member to prevent actions
+				this.isMemberInSelectedChat = false;
 			} finally {
 				this.groupMembersLoading = false;
 			}
@@ -382,6 +398,7 @@ export default {
 			}
 		},
 		async sendMessage() {
+				if (!this.isMemberInSelectedChat) { alert('You are not a member of this chat'); return; }
 			if (!this.newMessage.trim() && !this.imageData) return;
 			if (!this.selectedConversation) return;
 			this.sending = true;
@@ -422,6 +439,7 @@ export default {
 			this.imageName = '';
 		},
 		startReply(msg) {
+			if (!this.isMemberInSelectedChat) { alert('You are not a member of this chat'); return; }
 			this.replyTo = msg;
 			this.$nextTick(() => {
 				const input = this.$el.querySelector('input[type="text"]');
@@ -459,6 +477,7 @@ export default {
 		},
 		async toggleReaction(msg, emoji) {
 			if (!this.selectedConversation) return;
+			if (!this.isMemberInSelectedChat) { alert('You are not a member of this chat'); return; }
 			const myReaction = this.getMyReaction(msg);
 			if (myReaction && myReaction.Emoji === emoji) {
 				await this.removeReaction(msg, myReaction.Reaction_Id);
@@ -739,14 +758,14 @@ export default {
                   <div v-if="msg.Content !== '🚫 This message was deleted'" class="d-flex align-items-center gap-2 mt-1 reaction-row">
                     <div class="d-flex align-items-center gap-2 me-2 message-actions">
                       <div class="position-relative">
-                        <button class="btn btn-sm btn-light reaction-add" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">+</button>
+                        <button v-if="isMemberInSelectedChat" class="btn btn-sm btn-light reaction-add" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">+</button>
                         <div v-if="reactionPickerFor === msg.Message_Id" class="reaction-picker">
                           <div class="d-flex flex-wrap gap-1 mb-2">
-                            <button v-for="emoji in reactionOptions" :key="emoji" class="btn btn-sm" @click="toggleReaction(msg, emoji)">{{ emoji }}</button>
+                            <button v-for="emoji in reactionOptions" :key="emoji" class="btn btn-sm" @click="isMemberInSelectedChat ? toggleReaction(msg, emoji) : null">{{ emoji }}</button>
                           </div>
                           <hr class="my-1" />
                           <button class="btn btn-sm btn-light w-100 text-start" @click.stop="reactionPickerFor = null; openForwardModal(msg)">Forward</button>
-                          <button class="btn btn-sm btn-light w-100 text-start" @click.stop="reactionPickerFor = null; startReply(msg)">Reply</button>
+                          <button v-if="isMemberInSelectedChat" class="btn btn-sm btn-light w-100 text-start" @click.stop="reactionPickerFor = null; startReply(msg)">Reply</button>
                           <button v-if="msg.Sender === myUsername" class="btn btn-sm btn-light w-100 text-start text-danger mt-1" @click.stop="confirmDeleteFromPicker(msg)">Delete</button>
                         </div>
                       </div>
@@ -790,14 +809,14 @@ export default {
                 <div v-if="msg.Content !== '🚫 This message was deleted'" class="d-flex align-items-center gap-2 mt-1 reaction-row">
                   <div class="d-flex align-items-center gap-2 me-2 message-actions">
                     <div class="position-relative">
-                      <button class="btn btn-sm btn-light reaction-add" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">+</button>
+                      <button v-if="isMemberInSelectedChat" class="btn btn-sm btn-light reaction-add" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">+</button>
                       <div v-if="reactionPickerFor === msg.Message_Id" class="reaction-picker">
                         <div class="d-flex flex-wrap gap-1 mb-2">
                           <button v-for="emoji in reactionOptions" :key="emoji" class="btn btn-sm" @click="toggleReaction(msg, emoji)">{{ emoji }}</button>
                         </div>
                         <hr class="my-1" />
                         <button class="btn btn-sm btn-light w-100 text-start" @click.stop="reactionPickerFor = null; openForwardModal(msg)">Forward</button>
-                        <button class="btn btn-sm btn-light w-100 text-start" @click.stop="reactionPickerFor = null; startReply(msg)">Reply</button>
+                        <button v-if="isMemberInSelectedChat" class="btn btn-sm btn-light w-100 text-start" @click.stop="reactionPickerFor = null; startReply(msg)">Reply</button>
                         <button v-if="msg.Sender === myUsername" class="btn btn-sm btn-light w-100 text-start text-danger mt-1" @click.stop="confirmDeleteFromPicker(msg)">Delete</button>
                       </div>
                     </div>
@@ -838,17 +857,18 @@ export default {
               </div>
               <button type="button" class="btn btn-sm btn-outline-secondary ms-2" @click="cancelReply">x</button>
             </div>
+            <div v-if="!isMemberInSelectedChat" class="alert alert-warning small mb-2">You are not a member of this chat — you cannot send messages or react.</div>
             <form class="d-flex gap-2 align-items-center" @submit.prevent="sendMessage">
               <input 
                 v-model="newMessage" 
                 type="text" 
                 class="form-control" 
-                placeholder="Type a message..."
-                :disabled="sending"
+                :placeholder="isMemberInSelectedChat ? 'Type a message...' : 'You are not a member of this chat'"
+                :disabled="sending || !isMemberInSelectedChat"
               >
-              <input type="file" accept="image/*" class="form-control form-control-file ms-2" style="max-width:140px;" @change="onImageSelected">
-              <button v-if="imageData" type="button" class="btn btn-outline-secondary ms-2" @click="removeImage">Remove Image</button>
-              <button type="submit" class="btn btn-primary ms-2" :disabled="sending || (!newMessage.trim() && !imageData)">
+              <input type="file" accept="image/*" class="form-control form-control-file ms-2" style="max-width:140px;" @change="onImageSelected" :disabled="!isMemberInSelectedChat">
+              <button v-if="imageData" type="button" class="btn btn-outline-secondary ms-2" @click="removeImage" :disabled="!isMemberInSelectedChat">Remove Image</button>
+              <button type="submit" class="btn btn-primary ms-2" :disabled="sending || (!newMessage.trim() && !imageData) || !isMemberInSelectedChat">
                 {{ sending ? 'Sending...' : 'Send' }}
               </button>
             </form>

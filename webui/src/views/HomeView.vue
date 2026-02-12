@@ -257,6 +257,8 @@ export default {
 				const convId = conv;
 				conv = this.conversations.find(c => c.Chat_Id === convId) || { Chat_Id: convId };
 			}
+			// Ensure we always have a Chat_Name (guard against partial objects during polling)
+			conv.Chat_Name = conv.Chat_Name || '';
 			this.selectedConversation = conv;
 			this.showGroupSettings = false;
 			await this.getConversation(conv.Chat_Id);
@@ -603,7 +605,7 @@ export default {
               <li v-for="u in searchResults" :key="u.User_Id" class="list-group-item d-flex align-items-center" style="font-size: 0.9rem;">
                 <div class="me-2">
                   <img v-if="u.Photo_url" :src="u.Photo_url" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;">
-                  <div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;font-size:0.7rem;">{{ u.Username.slice(0,2).toUpperCase() }}</div>
+                  <div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;font-size:0.7rem;">{{ (u.Username || '').slice(0,2).toUpperCase() }}</div>
                 </div>
                 <div class="flex-grow-1">
                   <div>{{ u.Username }}</div>
@@ -671,7 +673,7 @@ export default {
               <div class="d-flex align-items-center gap-2">
                 <div>
                   <img v-if="selectedConversation.Photo_url" :src="selectedConversation.Photo_url" class="rounded-circle" style="width:36px;height:36px;object-fit:cover;">
-                  <div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;font-weight:600">{{ selectedConversation.Chat_Name.slice(0,2).toUpperCase() }}</div>
+                  <div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;font-weight:600">{{ (selectedConversation.Chat_Name || '').slice(0,2).toUpperCase() }}</div>
                 </div>
                 <strong>{{ selectedConversation.Chat_Name }}</strong>
               </div>
@@ -688,7 +690,7 @@ export default {
               <div v-if="selectedConversation && selectedConversation.Chat_Type === 'group' && msg.Sender !== myUsername" class="d-flex align-items-start gap-2">
                 <div class="me-2">
                   <img v-if="msg.Photo_url" :src="msg.Photo_url" class="rounded-circle" style="width:36px;height:36px;object-fit:cover;">
-                  <div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;font-size:0.7rem;">{{ msg.Sender.slice(0,2).toUpperCase() }}</div>
+                  <div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;font-size:0.7rem;">{{ (msg.Sender || '').slice(0,2).toUpperCase() }}</div>
                 </div>
                 <div>
                   <div class="small text-muted mb-1">{{ msg.Sender }}</div>
@@ -843,7 +845,7 @@ export default {
             <li v-for="u in groupSearchResults" :key="u.User_Id" class="list-group-item d-flex align-items-center">
               <div class="me-2">
                 <img v-if="u.Photo_url" :src="u.Photo_url" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;">
-                <div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;font-size:0.7rem;">{{ u.Username.slice(0,2).toUpperCase() }}</div>
+                <div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;font-size:0.7rem;">{{ (u.Username || '').slice(0,2).toUpperCase() }}</div>
               </div>
               <div class="flex-grow-1">
                 <div>{{ u.Username }}</div>
@@ -906,7 +908,7 @@ export default {
           <li v-for="m in groupMembers" :key="m.User_Id" class="list-group-item d-flex align-items-center">
             <div class="me-2">
               <img v-if="m.Photo_url" :src="m.Photo_url" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;">
-              <div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;font-size:0.7rem;">{{ m.Username.slice(0,2).toUpperCase() }}</div>
+              <div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;font-size:0.7rem;">{{ (m.Username || '').slice(0,2).toUpperCase() }}</div>
             </div>
             <div class="flex-grow-1">{{ m.Username }}</div>
             <button class="btn btn-sm btn-outline-danger" @click="removeGroupMember(m.User_Id)">Remove</button>
@@ -924,7 +926,7 @@ export default {
             <li v-for="u in groupMemberSearchResults" :key="u.User_Id" class="list-group-item d-flex align-items-center">
               <div class="me-2">
                 <img v-if="u.Photo_url" :src="u.Photo_url" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;">
-                <div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;font-size:0.7rem;">{{ u.Username.slice(0,2).toUpperCase() }}</div>
+                <div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;font-size:0.7rem;">{{ (u.Username || '').slice(0,2).toUpperCase() }}</div>
               </div>
               <div class="flex-grow-1">{{ u.Username }}</div>
               <button class="btn btn-sm btn-outline-primary" @click="addGroupMember(u.User_Id)">Add</button>

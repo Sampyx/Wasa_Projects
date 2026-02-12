@@ -90,7 +90,7 @@ export default {
 		async refreshActiveChat() {
 			if (!this.selectedConversation) return;
 			await this.getConversation(this.selectedConversation.Chat_Id);
-			this.selectConversation(this.selectedConversation.Chat_Id);
+			this.selectConversation(this.selectedConversation);
 		},
 		// Scroll messages container to the bottom
 		scrollChatToBottom() {
@@ -251,6 +251,12 @@ export default {
 			reader.readAsDataURL(file);
 		},
 		async selectConversation(conv) {
+			if (!conv) return;
+			// Allow passing either a conversation object or just an ID
+			if (typeof conv !== 'object') {
+				const convId = conv;
+				conv = this.conversations.find(c => c.Chat_Id === convId) || { Chat_Id: convId };
+			}
 			this.selectedConversation = conv;
 			this.showGroupSettings = false;
 			await this.getConversation(conv.Chat_Id);

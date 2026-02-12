@@ -45,7 +45,7 @@ export default {
       } catch (e) {
         console.error('Failed to update username', e)
         if (e.response) {
-          // server may return plain text or JSON error
+         
           const data = e.response.data
           if (typeof data === 'string') {
             try {

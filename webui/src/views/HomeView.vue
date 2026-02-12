@@ -90,6 +90,7 @@ export default {
 		async refreshActiveChat() {
 			if (!this.selectedConversation) return;
 			await this.getConversation(this.selectedConversation.Chat_Id);
+			this.selectConversation(this.selectedConversation.Chat_Id);
 		},
 		// Scroll messages container to the bottom
 		scrollChatToBottom() {
@@ -235,7 +236,7 @@ export default {
 				this.createGroupSuccess = 'Group created';
 				this.showGroupModal = false;
 				await this.getConversations();
-				// Do not auto-open the new group; just refresh the conversation list
+				
 			} catch (e) {
 				console.error('Create group failed', e);
 				this.createGroupError = e.response ? (e.response.data || e.response.statusText) : e.message;
@@ -260,7 +261,7 @@ export default {
 				this.chatMessages = response.data;
 				this.reactionPickerFor = null;
 				await this.markMessagesAsRead();
-				// Ensure the messages container scrolls to the bottom once rendered (and again shortly to account for images)
+				
 				this.$nextTick(() => {
 					this.scrollChatToBottom();
 					setTimeout(() => this.scrollChatToBottom(), 120);
@@ -383,7 +384,7 @@ export default {
 			try {
 				let message;
 				if (this.imageData) {
-					// Support both image and text caption
+					
 					message = { content: this.newMessage || '', file_content: this.imageData, content_type: 'image' };
 				} else {
 					message = { content: this.newMessage, content_type: 'text' };
@@ -466,7 +467,7 @@ export default {
 				console.error('Remove reaction failed', e);
 			}
 		},
-		// --- Forward / Delete message ---
+		
 		openForwardModal(msg) {
 			this.forwardMessage = msg;
 			this.showForwardModal = true;
@@ -515,7 +516,7 @@ export default {
 			if (!this.forwardMessage) return;
 			this.forwardError = null;
 			try {
-				// create or fetch private chat
+				
 				const resp = await axios.post('/chats', { user_id: user.User_Id });
 				const destChat = resp.data;
 				await axios.post(`/chats/${this.forwardMessage.Chat_Id}/messages/${this.forwardMessage.Message_Id}/forward`, { destination_chat_id: destChat.Chat_Id });
@@ -588,7 +589,7 @@ export default {
           <div>
             <input v-model="searchQuery" type="search" class="form-control form-control-sm" placeholder="Search users" :disabled="searching" @input="scheduleSearch" @keyup.enter="doSearch">
           </div>
-          <!-- Search Results - shown directly under search bar -->
+        
           <div v-if="searchQuery.trim().length > 0" class="mt-2 border rounded bg-light" style="max-height: 300px; overflow-y: auto;">
             <div v-if="searching" class="text-center p-2"><small>Searching...</small></div>
             <div v-if="searchError" class="text-danger small p-2">{{ searchError }}</div>
@@ -678,7 +679,7 @@ export default {
               :key="msg.Message_Id" 
               class="d-flex flex-column"
             >
-              <!-- Group message from others: show avatar + name -->
+              
               <div v-if="selectedConversation && selectedConversation.Chat_Type === 'group' && msg.Sender !== myUsername" class="d-flex align-items-start gap-2">
                 <div class="me-2">
                   <img v-if="msg.Photo_url" :src="msg.Photo_url" class="rounded-circle" style="width:36px;height:36px;object-fit:cover;">
@@ -727,7 +728,7 @@ export default {
                 </div>
               </div>
 
-              <!-- Default message layout (private chats and my messages) -->
+              
               <div v-else :class="msg.Sender === myUsername ? 'd-flex flex-column align-items-end' : 'd-flex flex-column align-items-start'">
                 <div 
                   class="p-2 rounded message-bubble"
@@ -804,18 +805,18 @@ export default {
       </main>
     </div>
 
-    <!-- New Group Modal -->
+  
     <div v-if="showGroupModal" class="modal-backdrop" @click.self="closeGroupModal">
       <div class="modal-dialog modal-search p-3" style="max-width: 520px;">
         <h5 class="mb-3">New Group</h5>
 				
-        <!-- Group Name -->
+        
         <div class="mb-3">
           <label class="form-label small">Group Name</label>
           <input v-model="groupName" type="text" class="form-control form-control-sm" placeholder="Enter group name">
         </div>
 				
-        <!-- Group Photo -->
+      
         <div class="mb-3">
           <label class="form-label small">Group Photo</label>
           <input type="file" accept="image/*" class="form-control form-control-sm" @change="onGroupPhotoSelected">
@@ -824,13 +825,13 @@ export default {
           </div>
         </div>
 				
-        <!-- Search Users to Add -->
+     
         <div class="mb-3">
           <label class="form-label small">Add Members</label>
           <input v-model="groupSearchQuery" type="text" class="form-control form-control-sm" placeholder="Search for users" @input="scheduleGroupSearch" @keyup.enter="doGroupSearch">
         </div>
 				
-        <!-- Group Search Results -->
+  
         <div v-if="groupSearchQuery.trim().length > 0" class="mb-3 border rounded bg-light" style="max-height: 250px; overflow-y: auto;">
           <div v-if="groupSearching" class="text-center p-2"><small>Searching...</small></div>
           <ul v-if="!groupSearching && groupSearchResults.length > 0" class="list-group list-group-flush">
@@ -848,17 +849,17 @@ export default {
           <div v-if="!groupSearching && groupSearchResults.length === 0" class="text-center text-muted p-2" style="font-size: 0.85rem;">No users found</div>
         </div>
 				
-        <!-- Selected Members -->
+      
         <div v-if="selectedForGroup.length > 0" class="mb-3">
           <small class="text-muted">Selected members: <strong>{{ selectedForGroup.length }}</strong></small>
         </div>
 				
-        <!-- Error Message -->
+      
         <div v-if="createGroupError" class="alert alert-danger alert-sm mb-3" role="alert">
           {{ createGroupError }}
         </div>
 				
-        <!-- Buttons -->
+        
         <div class="d-flex justify-content-end gap-2">
           <button class="btn btn-sm btn-secondary" @click="closeGroupModal">Close</button>
           <button class="btn btn-sm btn-primary" :disabled="!groupName.trim() || selectedForGroup.length < 1" @click="createGroup">Create Group</button>
@@ -866,7 +867,7 @@ export default {
       </div>
     </div>
 
-    <!-- Group Settings Modal -->
+   
     <div v-if="showGroupSettings" class="modal-backdrop" @click.self="closeGroupSettings">
       <div class="modal-dialog modal-search p-3" style="max-width: 620px;">
         <h5 class="mb-3">Group Settings</h5>
@@ -930,31 +931,33 @@ export default {
     </div>
   </div>
 
-  <!-- Forward Modal -->
-  <div v-if="showForwardModal" class="modal-backdrop" @click.self="closeForwardModal">
-    <div class="modal-dialog modal-search p-3" style="max-width: 520px;">
-      <h5 class="mb-3">Forward message</h5>
-      <div class="mb-2">
-        <label class="form-label small">Forward to existing private chat</label>
-        <ul class="list-group list-group-flush mb-2">
-          <li v-for="c in conversations" :key="c.Chat_Id" class="list-group-item d-flex align-items-center justify-content-between">
-            <div>{{ c.Chat_Name }}</div>
-            <button class="btn btn-sm btn-primary" @click="forwardToChat(c.Chat_Id)">Forward</button>
-          </li>
-        </ul>
-      </div>
-      <hr>
-      <div class="mb-3">
-        <label class="form-label small">Or search user to start private chat</label>
-        <input v-model="forwardSearchQuery" type="text" class="form-control form-control-sm" placeholder="Search users" @input="scheduleForwardSearch" @keyup.enter="doForwardSearch">
-      </div>
-      <div v-if="forwardSearchQuery.trim().length > 0" class="border rounded bg-light" style="max-height: 220px; overflow-y: auto;">
-        <div v-if="forwardSearching" class="text-center p-2"><small>Searching...</small></div>
-        <ul v-if="!forwardSearching && forwardSearchResults.length > 0" class="list-group list-group-flush">
-          <li v-for="u in forwardSearchResults" :key="u.User_Id" class="list-group-item d-flex align-items-center justify-content-between">
-            <div class="d-flex align-items-center gap-2">
-              <div>
-                <img v-if="u.Photo_url" :src="u.Photo_url" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;">
+
+    <div v-if="showForwardModal" class="modal-backdrop" @click.self="closeForwardModal">
+      <div class="modal-dialog modal-search p-3" style="max-width: 520px;">
+        <h5 class="mb-3">Forward message</h5>
+        <div class="mb-2">
+          <label class="form-label small">Forward to existing private chat</label>
+          <ul class="list-group list-group-flush mb-2">
+            <li v-for="c in conversations" :key="c.Chat_Id" class="list-group-item d-flex align-items-center justify-content-between">
+              <div>{{ c.Chat_Name }}</div>
+              <button class="btn btn-sm btn-primary" @click="forwardToChat(c.Chat_Id)">Forward</button>
+            </li>
+          </ul>
+        </div>
+        <hr>
+        <div class="mb-3">
+          <label class="form-label small">Or search user to start private chat</label>
+          <input v-model="forwardSearchQuery" type="text" class="form-control form-control-sm" placeholder="Search users" @input="scheduleForwardSearch" @keyup.enter="doForwardSearch">
+        </div>
+        <div v-if="forwardSearchQuery.trim().length > 0" class="border rounded bg-light" style="max-height: 220px; overflow-y: auto;">
+          <div v-if="forwardSearching" class="text-center p-2"><small>Searching...</small></div>
+          <ul v-if="!forwardSearching && forwardSearchResults.length > 0" class="list-group list-group-flush">
+            <li v-for="u in forwardSearchResults" :key="u.User_Id" class="list-group-item d-flex align-items-center justify-content-between">
+              <div class="d-flex align-items-center gap-2">
+                <div>
+                  <img v-if="u.Photo_url" :src="u.Photo_url" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;">
+                </div>
+                <div>{{ u.Username }}</div>
               </div>
               <div>{{ u.Username }}</div>
             </div>
@@ -1059,7 +1062,6 @@ export default {
 	z-index: 20;
 }
 
-/* Reaction picker: use absolute positioning so it doesn't push the message */
 .reaction-picker {
 	position: absolute;
 	top: 100%;
@@ -1077,7 +1079,6 @@ export default {
 	animation: pop-in 120ms ease-out;
 }
 
-/* When the message is right aligned, push picker to the right edge */
 .d-flex.flex-column.align-items-end .reaction-picker {
 	right: 0;
 	left: auto;
@@ -1095,7 +1096,7 @@ export default {
 	margin-left: 6px;
 }
 
-/* Message bubble sizing and wrapping */
+
 .message-bubble {
 	max-width: min(75%, 820px);
 	overflow-wrap: break-word;
@@ -1104,13 +1105,12 @@ export default {
 	box-sizing: border-box;
 }
 
-/* Ensure images don't overflow message bubble */
+
 .message-bubble .message-image {
 	max-width: 100%;
 	height: auto;
 }
 
-/* Prevent horizontal scroll of messages container */
 .messages-container {
 	overflow-x: hidden;
 }

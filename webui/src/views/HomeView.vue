@@ -286,8 +286,15 @@ export default {
 				this.errormsg = e.response ? e.response.data.message : e.message;
 			}
 		},
-		openGroupSettings() {
+		async openGroupSettings() {
 			if (!this.selectedConversation || this.selectedConversation.Chat_Type !== 'group') return;
+			// ensure membership is fresh before opening
+			await this.loadGroupMembers();
+			this.isMemberInSelectedChat = (this.groupMembers || []).some(m => Number(m.User_Id) === Number(this.myUserId));
+			if (!this.isMemberInSelectedChat) {
+				alert('You are not a member of this group');
+				return;
+			}
 			this.groupEditName = this.selectedConversation.Chat_Name || '';
 			this.groupEditPhoto = this.selectedConversation.Photo_url || '';
 			this.groupEditPhotoFile = null;
@@ -296,7 +303,7 @@ export default {
 			this.groupSettingsError = null;
 			this.groupSettingsSuccess = null;
 			this.showGroupSettings = true;
-			this.loadGroupMembers();
+			await this.loadGroupMembers();
 		},
 		closeGroupSettings() {
 			this.showGroupSettings = false;
@@ -724,7 +731,7 @@ export default {
 						</div>
 						<strong>{{ selectedConversation.Chat_Name }}</strong>
 					</div>
-					<button v-if="selectedConversation.Chat_Type === 'group'" class="btn btn-sm btn-outline-primary" @click="openGroupSettings">Group settings</button>
+					<button v-if="selectedConversation.Chat_Type === 'group' && isMemberInSelectedChat" class="btn btn-sm btn-outline-primary" @click="openGroupSettings">Group settings</button>
 				</div>
           </div>
 

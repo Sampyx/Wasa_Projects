@@ -929,7 +929,6 @@ export default {
         </div>
       </div>
     </div>
-  </div>
 
 
     <div v-if="showForwardModal" class="modal-backdrop" @click.self="closeForwardModal">

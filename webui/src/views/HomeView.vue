@@ -740,7 +740,6 @@ export default {
                     <div class="d-flex align-items-center gap-2 me-2 message-actions">
                       <div class="position-relative">
                         <button class="btn btn-sm btn-light reaction-add" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">+</button>
-                        <button class="btn btn-sm btn-light" title="Reply" @click.stop="startReply(msg)">↩ Reply</button>
                         <div v-if="reactionPickerFor === msg.Message_Id" class="reaction-picker">
                           <div class="d-flex flex-wrap gap-1 mb-2">
                             <button v-for="emoji in reactionOptions" :key="emoji" class="btn btn-sm" @click="toggleReaction(msg, emoji)">{{ emoji }}</button>
@@ -792,7 +791,6 @@ export default {
                   <div class="d-flex align-items-center gap-2 me-2 message-actions">
                     <div class="position-relative">
                       <button class="btn btn-sm btn-light reaction-add" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">+</button>
-                      <button class="btn btn-sm btn-light" title="Reply" @click.stop="startReply(msg)">↩ Reply</button>
                       <div v-if="reactionPickerFor === msg.Message_Id" class="reaction-picker">
                         <div class="d-flex flex-wrap gap-1 mb-2">
                           <button v-for="emoji in reactionOptions" :key="emoji" class="btn btn-sm" @click="toggleReaction(msg, emoji)">{{ emoji }}</button>

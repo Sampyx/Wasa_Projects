@@ -120,7 +120,7 @@ func (db *appdbimpl) GetMessageById(messageId int64) (*struct_types.Message, err
 	var fileContent sql.NullString
 	var replyTo sql.NullInt64
 	var photoURL sql.NullString
-	err := db.c.QueryRow("SELECT m.message_id, m.chat_id, u.username, u.photo_url, m.content, m.file_content, m.content_type, m.sent_at, m.status, m.isforwarded, m.reply_to_message_id FROM messages m JOIN users u on u.user_id = m.sender_id WHERE m.message_id = ?", messageId).
+	err := db.c.QueryRow("SELECT m.message_id, m.chat_id, u.username, u.photo_url, m.content, m.file_content, m.content_type, m.sent_at, m.status, m.is_forwarded, m.reply_to_message_id FROM messages m JOIN users u on u.user_id = m.sender_id WHERE m.message_id = ?", messageId).
 		Scan(&message.Message_Id, &message.Chat_Id, &message.Sender, &photoURL, &message.Content, &fileContent, &message.Content_Type, &message.Sent_At, &message.Status, &message.IsForwarded, &replyTo)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

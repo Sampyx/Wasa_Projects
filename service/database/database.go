@@ -62,7 +62,7 @@ type AppDatabase interface {
 	UpdateGroupIcon(chatId int64, icon string) error
 
 	GetMessageById(messageId int64) (*struct_types.Message, error)
-	SendMessage(chatId, senderId int64, content, contentType string) (int64, error)
+	SendMessage(chatId, senderId int64, content string, fileContent string, contentType string, isForwarded bool, replyTo *int64) (int64, error)
 	DeleteMessage(messageId, chatId, userId int64) error
 	MessageRead(chatId, userId int64) error
 	ForwardMessage(messageId, sourceChatId, destChatId, senderId int64) (int64, error)
@@ -110,6 +110,7 @@ func New(db *sql.DB) (AppDatabase, error) {
 		chat_id INTEGER NOT NULL,
 		user_id INTEGER NOT NULL,
 		joined_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		last_read_at DATETIME,
 		PRIMARY KEY (chat_id, user_id),
 		FOREIGN KEY (chat_id) REFERENCES chats(chat_id),
 		FOREIGN KEY (user_id) REFERENCES users(user_id)
@@ -120,9 +121,11 @@ func New(db *sql.DB) (AppDatabase, error) {
 		chat_id INTEGER NOT NULL,
 		sender_id INTEGER NOT NULL,
 		content TEXT NOT NULL,
+		file_content TEXT,
 		content_type TEXT NOT NULL CHECK(content_type IN ('text', 'image')),
 		sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 		status TEXT DEFAULT 'received' CHECK(status IN ('received', 'read')),
+		is_forwarded BOOLEAN DEFAULT '0',
 		FOREIGN KEY (chat_id) REFERENCES chats(chat_id),
 		FOREIGN KEY (sender_id) REFERENCES users(user_id)
 	);`,
@@ -137,6 +140,15 @@ func New(db *sql.DB) (AppDatabase, error) {
 		FOREIGN KEY (message_id) REFERENCES messages(message_id),
 		FOREIGN KEY (user_id) REFERENCES users(user_id)
 	);`,
+			`CREATE TABLE IF NOT EXISTS message_receipts (
+		receipt_id INTEGER PRIMARY KEY AUTOINCREMENT,
+		message_id INTEGER NOT NULL,
+		user_id INTEGER NOT NULL,
+		read_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		UNIQUE(message_id, user_id),
+		FOREIGN KEY (message_id) REFERENCES messages(message_id),
+		FOREIGN KEY (user_id) REFERENCES users(user_id)
+	);`,
 		}
 		for _, table := range tables {
 			_, err = db.Exec(table)
@@ -147,6 +159,22 @@ func New(db *sql.DB) (AppDatabase, error) {
 	} else if err != nil {
 		return nil, fmt.Errorf("error checking for existing tables: %w", err)
 	}
+
+	// Manual migration for existing tables (ignoring errors if columns exist)
+	_, _ = db.Exec("ALTER TABLE messages ADD COLUMN is_forwarded BOOLEAN DEFAULT 0;")
+	_, _ = db.Exec("ALTER TABLE messages ADD COLUMN file_content TEXT;")
+	// Add reply_to column to support message replies
+	_, _ = db.Exec("ALTER TABLE messages ADD COLUMN reply_to_message_id INTEGER;")
+	// Create message_receipts if not exists (in case users/chats tables existed but this one didnt)
+	_, _ = db.Exec(`CREATE TABLE IF NOT EXISTS message_receipts (
+		receipt_id INTEGER PRIMARY KEY AUTOINCREMENT,
+		message_id INTEGER NOT NULL,
+		user_id INTEGER NOT NULL,
+		read_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		UNIQUE(message_id, user_id),
+		FOREIGN KEY (message_id) REFERENCES messages(message_id),
+		FOREIGN KEY (user_id) REFERENCES users(user_id)
+	);`)
 
 	appdbimpl := &appdbimpl{
 		c: db,

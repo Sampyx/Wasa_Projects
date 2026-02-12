@@ -10,15 +10,22 @@ import (
 )
 
 func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
-	query := "SELECT * FROM chats WHERE chat_id = ?"
+	query := "SELECT chat_id, chat_type, chat_name, group_icon, created_at FROM chats WHERE chat_id = ?"
 	chat := &struct_types.Chat{}
 
-	err := db.c.QueryRow(query, chatId).Scan(&chat.Chat_Id, &chat.Chat_Type, &chat.Chat_Name, &chat.Group_Icon, &chat.Created_At)
+	var chatName, groupIcon sql.NullString
+	err := db.c.QueryRow(query, chatId).Scan(&chat.Chat_Id, &chat.Chat_Type, &chatName, &groupIcon, &chat.Created_At)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("Not found") // Chat not found
 		}
 		return nil, fmt.Errorf("Database error: %w", err)
+	}
+	if chatName.Valid {
+		chat.Chat_Name = chatName.String
+	}
+	if groupIcon.Valid {
+		chat.Group_Icon = groupIcon.String
 	}
 	// Get members
 	memberQuery := "SELECT user_id FROM chat_members WHERE chat_id = ?"
@@ -40,7 +47,7 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	}
 	chat.Members = members
 
-	messageQuery := "SELECT m.message_id, m.chat_id, u.username, u.photo_url, m.content, m.content_type, m.sent_at , m.status FROM messages m JOIN users u on u.user_id = m.sender_id WHERE chat_id = ? ORDER BY sent_at ASC"
+	messageQuery := "SELECT m.message_id, m.chat_id, u.username, u.photo_url, m.content, m.file_content, m.content_type, m.sent_at , m.status, m.is_forwarded, m.reply_to_message_id FROM messages m INNER JOIN users u on u.user_id = m.sender_id WHERE m.chat_id = ? ORDER BY m.sent_at ASC"
 	msgRows, err := db.c.Query(messageQuery, chatId)
 
 	if err != nil {
@@ -53,11 +60,26 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	defer msgRows.Close()
 
 	var messages []*struct_types.Message
+	var fileContent sql.NullString
+	var replyTo sql.NullInt64
 
 	for msgRows.Next() {
 		var msg struct_types.Message
-		if err := msgRows.Scan(&msg.Message_Id, &msg.Chat_Id, &msg.Sender, &msg.Photo_url, &msg.Content, &msg.Content_Type, &msg.Sent_At, &msg.Status); err != nil {
+		if err := msgRows.Scan(&msg.Message_Id, &msg.Chat_Id, &msg.Sender, &msg.Photo_url, &msg.Content, &fileContent, &msg.Content_Type, &msg.Sent_At, &msg.Status, &msg.Is_Forwarded, &replyTo); err != nil {
 			return nil, fmt.Errorf("Database error: %w", err)
+		}
+		if fileContent.Valid {
+			msg.File_Content = fileContent.String
+		}
+		// If this message replies to another, fetch a small preview
+		if replyTo.Valid {
+			if rm, err := db.GetMessageById(replyTo.Int64); err == nil {
+				id := replyTo.Int64
+				msg.Reply_To_Message_Id = &id
+				msg.Reply_To_Content = &rm.Content
+				msg.Reply_To_Content_Type = &rm.Content_Type
+				msg.Reply_To_Sender = &rm.Sender
+			}
 		}
 		messages = append(messages, &msg)
 	}
@@ -109,14 +131,14 @@ func (db *appdbimpl) StartNewChat(userId1, userId2 int64) (*struct_types.Chat, e
 
 func (db *appdbimpl) GetMyConversations(userId int64) ([]*struct_types.ChatPreview, error) {
 
-	query := `SELECT 
-    c.chat_id, 
-    u.username AS display_name, 
-    u.photo_url AS display_icon, 
+	query := `SELECT
+    c.chat_id,
+    u.username AS display_name,
+    u.photo_url AS display_icon,
 	c.chat_type as type ,
     m.content AS last_message,
-    u2.username as sender, 
-	m.content_type AS content_type, 
+    u2.username as sender,
+	m.content_type AS content_type,
     MAX(m.sent_at) AS last_sent_at
 FROM chats c
 JOIN chat_members cm1 ON c.chat_id = cm1.chat_id
@@ -124,28 +146,28 @@ JOIN chat_members cm2 ON c.chat_id = cm2.chat_id
 JOIN users u ON cm2.user_id = u.user_id
 LEFT JOIN messages m ON c.chat_id = m.chat_id
 LEFT JOIN users u2 ON u2.user_id = m.sender_id
-WHERE c.chat_type = 'private' 
-  AND cm1.user_id = ? 
+WHERE c.chat_type = 'private'
+  AND cm1.user_id = ?
   AND cm2.user_id <> ?
 GROUP BY c.chat_id
 
 UNION ALL
 
-SELECT 
-    c.chat_id, 
-    c.chat_name AS display_name, 
-    c.group_icon AS display_icon, 
+SELECT
+    c.chat_id,
+    c.chat_name AS display_name,
+    c.group_icon AS display_icon,
 	c.chat_type as type ,
     m.content AS last_message,
-	u.username as sender, 
+	u.username as sender,
 	m.content_type AS content_type,
     MAX(m.sent_at) AS last_sent_at
 FROM chats c
 JOIN chat_members cm ON c.chat_id = cm.chat_id
 LEFT JOIN messages m ON c.chat_id = m.chat_id
 LEFT JOIN users u ON u.user_id = m.sender_id
-WHERE c.chat_type = 'group' 
-  AND cm.user_id = ?  
+WHERE c.chat_type = 'group'
+  AND cm.user_id = ?
 GROUP BY c.chat_id
 ORDER BY last_sent_at DESC;`
 

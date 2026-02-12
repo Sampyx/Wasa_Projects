@@ -77,8 +77,13 @@ func (db *appdbimpl) DoLogin(username string, photo_url string) (*struct_types.U
 	}
 
 	if user != nil {
-		if photo_url != "" {
-			return nil, fmt.Errorf("Cannot register again")
+		// If a photo URL is provided and the user already exists, update it.
+		if photo_url != "" && user.Photo_url != photo_url {
+			_, err := db.c.Exec("UPDATE users SET photo_url = ? WHERE user_id = ?", photo_url, user.User_Id)
+			if err != nil {
+				return nil, fmt.Errorf("Database error: %w", err)
+			}
+			user.Photo_url = photo_url
 		}
 		return user, nil
 
@@ -88,8 +93,8 @@ func (db *appdbimpl) DoLogin(username string, photo_url string) (*struct_types.U
 		Username:  username,
 		Photo_url: photo_url,
 	}
-	if username == "" || photo_url == "" {
-		return nil, fmt.Errorf("Username and photo required for registration")
+	if username == "" {
+		return nil, fmt.Errorf("Username required for registration")
 	}
 
 	result, err := db.c.Exec("INSERT INTO users (username, photo_url) VALUES (?, ?)", newUser.Username, newUser.Photo_url)

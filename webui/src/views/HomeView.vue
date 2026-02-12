@@ -16,7 +16,7 @@ export default {
 			sending: false,
 			myUsername: sessionStorage.getItem('username'),
 			myUserId: sessionStorage.getItem('authToken'),
-			// search / group UI
+		
 			searchQuery: '',
 			searching: false,
 			searchResults: [],
@@ -34,7 +34,7 @@ export default {
 			groupSearchTimer: null,
 			createGroupError: null,
 			createGroupSuccess: null,
-			// group settings
+			
 			showGroupSettings: false,
 			groupEditName: '',
 			groupEditPhoto: '',
@@ -48,10 +48,13 @@ export default {
 			groupMemberSearchTimer: null,
 			groupSettingsError: null,
 			groupSettingsSuccess: null,
-			// reactions
+		
 			reactionPickerFor: null,
 			reactionOptions: ['👍','❤️','😂','😮','😢','🎉','🔥','👏'],
-			// forward/delete UI
+		
+			replyTo: null,
+			// membership flag — true when current user is part of the selected chat
+			isMemberInSelectedChat: true,
 			hoverMessageId: null,
 			showForwardModal: false,
 			forwardMessage: null,
@@ -61,7 +64,7 @@ export default {
 			forwardSearchTimer: null,
 			forwardError: null,
 			forwardSuccess: null,
-			// polling
+			
 			pollTimer: null,
 			pollIntervalMs: 6000,
 		}
@@ -90,15 +93,20 @@ export default {
 		async refreshActiveChat() {
 			if (!this.selectedConversation) return;
 			await this.getConversation(this.selectedConversation.Chat_Id);
+			// Also refresh membership for active group so UI updates if user is kicked
+			if (this.selectedConversation && this.selectedConversation.Chat_Type === 'group') {
+				await this.loadGroupMembers();
+				this.isMemberInSelectedChat = (this.groupMembers || []).some(m => Number(m.User_Id) === Number(this.myUserId));
+			}
 		},
-		// Scroll messages container to the bottom
+		
 		scrollChatToBottom() {
 			const el = this.$refs.messagesContainer;
 			if (!el) return;
 			try {
 				el.scrollTop = el.scrollHeight;
 			} catch (e) {
-				// ignore
+				
 			}
 		},
 		async getConversations(silent = false) {
@@ -176,9 +184,9 @@ export default {
 				}, this.searchDebounceMs);
 			}
 		},
-		// Debounced auto-search: call this on input
+		
 		scheduleSearch() {
-			// if cleared, reset results
+		
 			if (!this.searchQuery || this.searchQuery.trim().length === 0) {
 				this.searchResults = [];
 				this.cancelScheduledSearch();
@@ -210,12 +218,9 @@ export default {
 				const resp = await axios.post('/chats', { user_id: userId });
 				await this.getConversations();
 				const newChat = resp.data;
-				this.selectedConversation = newChat;
 				this.searchQuery = '';
 				this.searchResults = [];
-				this.selectedConversation.Photo_url = newChat.Photo_url; // in case it wasn't set by getConversations yet
-				this.selectedConversation.Chat_Name = newChat.Chat_Name; // in case it wasn't set by getConversations yet
-				await this.getConversation(newChat.Chat_Id);
+			
 			} catch (e) {
 				console.error('Start chat failed', e);
 				this.searchError = e.response ? (e.response.data || e.response.statusText) : e.message;
@@ -266,7 +271,13 @@ export default {
 				this.chatMessages = response.data;
 				this.reactionPickerFor = null;
 				await this.markMessagesAsRead();
-				// Ensure the messages container scrolls to the bottom once rendered (and again shortly to account for images)
+				// Refresh membership for groups so UI is correct when user is removed
+				if (this.selectedConversation && this.selectedConversation.Chat_Type === 'group') {
+					await this.loadGroupMembers();
+					this.isMemberInSelectedChat = (this.groupMembers || []).some(m => Number(m.User_Id) === Number(this.myUserId));
+				} else {
+					this.isMemberInSelectedChat = true;
+				}
 				this.$nextTick(() => {
 					this.scrollChatToBottom();
 					setTimeout(() => this.scrollChatToBottom(), 120);
@@ -275,8 +286,15 @@ export default {
 				this.errormsg = e.response ? e.response.data.message : e.message;
 			}
 		},
-		openGroupSettings() {
+		async openGroupSettings() {
 			if (!this.selectedConversation || this.selectedConversation.Chat_Type !== 'group') return;
+			// ensure membership is fresh before opening
+			await this.loadGroupMembers();
+			this.isMemberInSelectedChat = (this.groupMembers || []).some(m => Number(m.User_Id) === Number(this.myUserId));
+			if (!this.isMemberInSelectedChat) {
+				alert('You are not a member of this group');
+				return;
+			}
 			this.groupEditName = this.selectedConversation.Chat_Name || '';
 			this.groupEditPhoto = this.selectedConversation.Photo_url || '';
 			this.groupEditPhotoFile = null;
@@ -285,7 +303,7 @@ export default {
 			this.groupSettingsError = null;
 			this.groupSettingsSuccess = null;
 			this.showGroupSettings = true;
-			this.loadGroupMembers();
+			await this.loadGroupMembers();
 		},
 		closeGroupSettings() {
 			this.showGroupSettings = false;
@@ -301,8 +319,12 @@ export default {
 			try {
 				const resp = await axios.get(`/groups/${this.selectedConversation.Chat_Id}/members?chat_id=${this.selectedConversation.Chat_Id}`);
 				this.groupMembers = resp.data || [];
+				// Update membership flag immediately
+				this.isMemberInSelectedChat = (this.groupMembers || []).some(m => Number(m.User_Id) === Number(this.myUserId));
 			} catch (e) {
 				this.groupMembersError = e.response ? (e.response.data || e.response.statusText) : e.message;
+				// If loading members fails, mark as non-member to prevent actions
+				this.isMemberInSelectedChat = false;
 			} finally {
 				this.groupMembersLoading = false;
 			}
@@ -383,20 +405,26 @@ export default {
 			}
 		},
 		async sendMessage() {
+				if (!this.isMemberInSelectedChat) { alert('You are not a member of this chat'); return; }
 			if (!this.newMessage.trim() && !this.imageData) return;
 			if (!this.selectedConversation) return;
 			this.sending = true;
 			try {
 				let message;
 				if (this.imageData) {
-					message = { content: this.imageData, content_type: 'image' };
+					// Support both image and text caption
+					message = { content: this.newMessage || '', file_content: this.imageData, content_type: 'image' };
 				} else {
 					message = { content: this.newMessage, content_type: 'text' };
+				}
+				if (this.replyTo) {
+					message.reply_to_message_id = this.replyTo.Message_Id;
 				}
 				await axios.post(`/chats/${this.selectedConversation.Chat_Id}/messages`, message);
 				this.newMessage = '';
 				this.imageData = null;
 				this.imageName = '';
+				this.replyTo = null;
 				await this.getConversation(this.selectedConversation.Chat_Id);
 				await this.getConversations();
 			} catch (e) {
@@ -416,6 +444,17 @@ export default {
 		removeImage() {
 			this.imageData = null;
 			this.imageName = '';
+		},
+		startReply(msg) {
+			if (!this.isMemberInSelectedChat) { alert('You are not a member of this chat'); return; }
+			this.replyTo = msg;
+			this.$nextTick(() => {
+				const input = this.$el.querySelector('input[type="text"]');
+				if (input) input.focus();
+			});
+		},
+		cancelReply() {
+			this.replyTo = null;
 		},
 		formatDate(dateStr) {
 			if (!dateStr) return '';
@@ -445,6 +484,7 @@ export default {
 		},
 		async toggleReaction(msg, emoji) {
 			if (!this.selectedConversation) return;
+			if (!this.isMemberInSelectedChat) { alert('You are not a member of this chat'); return; }
 			const myReaction = this.getMyReaction(msg);
 			if (myReaction && myReaction.Emoji === emoji) {
 				await this.removeReaction(msg, myReaction.Reaction_Id);
@@ -551,12 +591,30 @@ export default {
 				await this.getConversations();
 			} catch (e) {
 				console.error('Delete message failed', e);
-				alert('Delete failed: ' + (e.response ? (e.response.data || e.response.statusText) : e.message));
+				let errText = 'Delete failed.';
+				if (e.response && e.response.data) {
+					const data = e.response.data;
+					if (typeof data === 'string') {
+						try { const parsed = JSON.parse(data); errText = parsed.error || parsed.message || data } catch (_) { errText = data }
+					} else if (typeof data === 'object' && data !== null) {
+						errText = data.error || data.message || JSON.stringify(data)
+					} else {
+						errText = e.response.statusText || errText
+					}
+				} else {
+					errText = e.message || errText
+				}
+				alert(errText);
 			}
 		},
 		confirmDeleteFromPicker(msg) {
 			console.log('confirmDeleteFromPicker called', msg.Message_Id, 'chat', msg.Chat_Id, 'msg.Sender', msg.Sender, 'myUsername', this.myUsername);
 			this.reactionPickerFor = null;
+			// Client-side guard: only allow deleting messages if you're the sender
+			if (msg.Sender !== this.myUsername) {
+				alert('You can only delete messages you sent.');
+				return;
+			}
 			if (confirm('Delete this message?')) {
 				this.deleteMessage(msg);
 			}
@@ -593,7 +651,7 @@ export default {
           <div>
             <input v-model="searchQuery" type="search" class="form-control form-control-sm" placeholder="Search users" :disabled="searching" @input="scheduleSearch" @keyup.enter="doSearch">
           </div>
-          <!-- Search Results - shown directly under search bar -->
+         
           <div v-if="searchQuery.trim().length > 0" class="mt-2 border rounded bg-light" style="max-height: 300px; overflow-y: auto;">
             <div v-if="searching" class="text-center p-2"><small>Searching...</small></div>
             <div v-if="searchError" class="text-danger small p-2">{{ searchError }}</div>
@@ -633,13 +691,19 @@ export default {
                 <div v-if="conv.Chat_Type === 'group'" class="flex-grow-1">
                   <div class="text-truncate d-block"><strong>{{ conv.Chat_Name }}</strong></div>  
                   <div v-if="conv.ContentType === 'text'" class="text-truncate text-muted small">{{ conv.Sender }}: {{ (conv.LastMessage.length > 12 ? conv.LastMessage.slice(0, 12) + '...' : conv.LastMessage) }}</div>
-                  <div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">{{ conv.Sender }}: 📷 Image</div>
+                  <div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">
+                    <span v-if="conv.LastMessage && conv.LastMessage.length > 0">{{ conv.Sender }}: 📷 {{ conv.LastMessage }}</span>
+                    <span v-else>{{ conv.Sender }}: 📷 Image</span>
+                  </div>
                   <div v-else class="text-truncate text-muted small">	No messages yet</div>
                 </div>
                 <div v-else class="flex-grow-1">
                   <strong class="text-truncate d-block">{{ conv.Chat_Name }}</strong>
                   <div v-if="conv.ContentType === 'text'" class="text-truncate text-muted small">{{ (conv.LastMessage.length > 12 ? conv.LastMessage.slice(0, 12) + '...' : conv.LastMessage) }}</div>
-                  <div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">📷 Image</div>
+                  <div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">
+                    <span v-if="conv.LastMessage && conv.LastMessage.length > 0">📷 {{ conv.LastMessage }}</span>
+                    <span v-else>📷 Image</span>
+                  </div>
                   <div v-else class="text-truncate text-muted small">	No messages yet</div>
                 </div>
               </div>
@@ -659,16 +723,16 @@ export default {
 
         <div v-else class="d-flex flex-column h-100">
           <div class="p-3 bg-white border-bottom shadow-sm">
-				<div class="d-flex align-items-center justify-content-between">
-					<div class="d-flex align-items-center gap-2">
-						<div>
-							<img v-if="selectedConversation.Photo_url" :src="selectedConversation.Photo_url" class="rounded-circle" style="width:36px;height:36px;object-fit:cover;">
-							<div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;font-weight:600">{{ selectedConversation.Chat_Name.slice(0,2).toUpperCase() }}</div>
-						</div>
-						<strong>{{ selectedConversation.Chat_Name }}</strong>
-					</div>
-					<button v-if="selectedConversation.Chat_Type === 'group'" class="btn btn-sm btn-outline-primary" @click="openGroupSettings">Group settings</button>
-				</div>
+            <div class="d-flex align-items-center justify-content-between">
+              <div class="d-flex align-items-center gap-2">
+                <div>
+                  <img v-if="selectedConversation.Photo_url" :src="selectedConversation.Photo_url" class="rounded-circle" style="width:36px;height:36px;object-fit:cover;">
+                  <div v-else class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;font-weight:600">{{ selectedConversation.Chat_Name.slice(0,2).toUpperCase() }}</div>
+                </div>
+                <strong>{{ selectedConversation.Chat_Name }}</strong>
+              </div>
+              <button v-if="selectedConversation.Chat_Type === 'group' && isMemberInSelectedChat" class="btn btn-sm btn-outline-primary" @click="openGroupSettings">Group settings</button>
+            </div>
           </div>
 
           <div ref="messagesContainer" class="messages-container flex-grow-1 overflow-auto p-3 d-flex flex-column gap-2">
@@ -677,7 +741,6 @@ export default {
               :key="msg.Message_Id" 
               class="d-flex flex-column"
             >
-              <!-- Group message from others: show avatar + name -->
               <div v-if="selectedConversation && selectedConversation.Chat_Type === 'group' && msg.Sender !== myUsername" class="d-flex align-items-start gap-2">
                 <div class="me-2">
                   <img v-if="msg.Photo_url" :src="msg.Photo_url" class="rounded-circle" style="width:36px;height:36px;object-fit:cover;">
@@ -686,21 +749,29 @@ export default {
                 <div>
                   <div class="small text-muted mb-1">{{ msg.Sender }}</div>
                   <div class="p-2 rounded bg-white border message-bubble">
-                    <div v-if="msg.Content_Type === 'text'">{{ msg.Content }}</div>
-                    <div v-else-if="msg.Content_Type === 'image'">
-                        <img :src="msg.Content" class="message-image rounded" :alt="'Image from ' + msg.Sender">
+                    <div v-if="msg.Is_Forwarded" class="text-muted small fst-italic mb-1"><i class="bi bi-forward" /> Forwarded</div>
+                    <div v-if="msg.Reply_To_Message_Id" class="reply-snippet small mb-1 border-start ps-2">
+                      <strong>{{ msg.Reply_To_Sender }}</strong>:
+                      <span v-if="msg.Reply_To_Content_Type === 'text'">{{ (msg.Reply_To_Content && msg.Reply_To_Content.length > 40) ? msg.Reply_To_Content.slice(0,40) + '...' : msg.Reply_To_Content }}</span>
+                      <span v-else>📷 Image</span>
                     </div>
+                    <div v-if="msg.Content_Type === 'image'">
+                      <img :src="msg.File_Content || msg.Content" class="message-image rounded mb-1" :alt="'Image from ' + msg.Sender">
+                      <div v-if="msg.Content && msg.File_Content">{{ msg.Content }}</div>
+                    </div>
+                    <div v-else>{{ msg.Content }}</div>
                   </div>
                   <div v-if="msg.Content !== '🚫 This message was deleted'" class="d-flex align-items-center gap-2 mt-1 reaction-row">
                     <div class="d-flex align-items-center gap-2 me-2 message-actions">
                       <div class="position-relative">
-                        <button class="btn btn-sm btn-light reaction-add" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">+</button>
+                        <button v-if="isMemberInSelectedChat" class="btn btn-sm btn-light reaction-add" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">+</button>
                         <div v-if="reactionPickerFor === msg.Message_Id" class="reaction-picker">
                           <div class="d-flex flex-wrap gap-1 mb-2">
-                            <button v-for="emoji in reactionOptions" :key="emoji" class="btn btn-sm" @click="toggleReaction(msg, emoji)">{{ emoji }}</button>
+                            <button v-for="emoji in reactionOptions" :key="emoji" class="btn btn-sm" @click="isMemberInSelectedChat ? toggleReaction(msg, emoji) : null">{{ emoji }}</button>
                           </div>
-                          <hr class="my-1" />
+                          <hr class="my-1">
                           <button class="btn btn-sm btn-light w-100 text-start" @click.stop="reactionPickerFor = null; openForwardModal(msg)">Forward</button>
+                          <button v-if="isMemberInSelectedChat" class="btn btn-sm btn-light w-100 text-start" @click.stop="reactionPickerFor = null; startReply(msg)">Reply</button>
                           <button v-if="msg.Sender === myUsername" class="btn btn-sm btn-light w-100 text-start text-danger mt-1" @click.stop="confirmDeleteFromPicker(msg)">Delete</button>
                         </div>
                       </div>
@@ -713,8 +784,8 @@ export default {
                         :class="reaction.myReactionId ? 'reaction-chip-active' : 'reaction-chip-muted'"
                         :title="reaction.users.join(', ')"
                       >
-                        <span @click.stop="toggleReaction(msg, reaction.emoji)" style="cursor:pointer">{{ reaction.emoji }}</span>
-                        <span class="ms-1" @click.stop="showReactionUsers(msg, reaction.emoji)" style="cursor:pointer">{{ reaction.count }}</span>
+                        <span style="cursor:pointer" @click.stop="toggleReaction(msg, reaction.emoji)">{{ reaction.emoji }}</span>
+                        <span class="ms-1" style="cursor:pointer" @click.stop="showReactionUsers(msg, reaction.emoji)">{{ reaction.count }}</span>
                       </button>
                     </div>
                   </div>
@@ -724,27 +795,34 @@ export default {
                 </div>
               </div>
 
-              <!-- Default message layout (private chats and my messages) -->
               <div v-else :class="msg.Sender === myUsername ? 'd-flex flex-column align-items-end' : 'd-flex flex-column align-items-start'">
                 <div 
                   class="p-2 rounded message-bubble"
                   :class="msg.Sender === myUsername ? 'bg-primary text-white' : 'bg-white border'"
                 >
-                  <div v-if="msg.Content_Type === 'text'">{{ msg.Content }}</div>
-                  <div v-else-if="msg.Content_Type === 'image'">
-                      <img :src="msg.Content" class="message-image rounded" :alt="'Image from ' + msg.Sender">
+                  <div v-if="msg.Is_Forwarded" class="small fst-italic mb-1" :class="msg.Sender === myUsername ? 'text-white-50' : 'text-muted'"><i class="bi bi-forward" /> Forwarded</div>
+                  <div v-if="msg.Reply_To_Message_Id" class="reply-snippet small mb-1 border-start ps-2" :class="msg.Sender === myUsername ? 'text-white-50' : 'text-muted'">
+                    <strong>{{ msg.Reply_To_Sender }}</strong>:
+                    <span v-if="msg.Reply_To_Content_Type === 'text'">{{ (msg.Reply_To_Content && msg.Reply_To_Content.length > 40) ? msg.Reply_To_Content.slice(0,40) + '...' : msg.Reply_To_Content }}</span>
+                    <span v-else>📷 Image</span>
                   </div>
+                  <div v-if="msg.Content_Type === 'image'">
+                    <img :src="msg.File_Content || msg.Content" class="message-image rounded mb-1" :alt="'Image from ' + msg.Sender">
+                    <div v-if="msg.Content && msg.File_Content">{{ msg.Content }}</div>
+                  </div>
+                  <div v-else>{{ msg.Content }}</div>
                 </div>
                 <div v-if="msg.Content !== '🚫 This message was deleted'" class="d-flex align-items-center gap-2 mt-1 reaction-row">
                   <div class="d-flex align-items-center gap-2 me-2 message-actions">
                     <div class="position-relative">
-                      <button class="btn btn-sm btn-light reaction-add" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">+</button>
+                      <button v-if="isMemberInSelectedChat" class="btn btn-sm btn-light reaction-add" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">+</button>
                       <div v-if="reactionPickerFor === msg.Message_Id" class="reaction-picker">
                         <div class="d-flex flex-wrap gap-1 mb-2">
                           <button v-for="emoji in reactionOptions" :key="emoji" class="btn btn-sm" @click="toggleReaction(msg, emoji)">{{ emoji }}</button>
                         </div>
-                        <hr class="my-1" />
+                        <hr class="my-1">
                         <button class="btn btn-sm btn-light w-100 text-start" @click.stop="reactionPickerFor = null; openForwardModal(msg)">Forward</button>
+                        <button v-if="isMemberInSelectedChat" class="btn btn-sm btn-light w-100 text-start" @click.stop="reactionPickerFor = null; startReply(msg)">Reply</button>
                         <button v-if="msg.Sender === myUsername" class="btn btn-sm btn-light w-100 text-start text-danger mt-1" @click.stop="confirmDeleteFromPicker(msg)">Delete</button>
                       </div>
                     </div>
@@ -757,19 +835,19 @@ export default {
                       :class="reaction.myReactionId ? 'reaction-chip-active' : 'reaction-chip-muted'"
                       :title="reaction.users.join(', ')"
                     >
-                      <span @click.stop="toggleReaction(msg, reaction.emoji)" style="cursor:pointer">{{ reaction.emoji }}</span>
-                      <span class="ms-1" @click.stop="showReactionUsers(msg, reaction.emoji)" style="cursor:pointer">{{ reaction.count }}</span>
+                      <span style="cursor:pointer" @click.stop="toggleReaction(msg, reaction.emoji)">{{ reaction.emoji }}</span>
+                      <span class="ms-1" style="cursor:pointer" @click.stop="showReactionUsers(msg, reaction.emoji)">{{ reaction.count }}</span>
                     </button>
                   </div>
                 </div>
                 <small class="text-muted d-flex align-items-center gap-2" style="font-size: 0.75rem;">
                   {{ formatDate(msg.Sent_At) }}
                   <span
-                      v-if="msg.Sender === myUsername"
-                      class="read-receipt"
-                      :class="msg.Status === 'read' ? 'read-receipt-read' : 'read-receipt-sent'"
+                    v-if="msg.Sender === myUsername"
+                    class="read-receipt"
+                    :class="msg.Status === 'read' ? 'read-receipt-read' : 'read-receipt-sent'"
                   >
-                      ✓✓
+                    ✓✓
                   </span>
                 </small>
               </div>
@@ -777,17 +855,26 @@ export default {
           </div>
 
           <div class="p-3 bg-white border-top">
+            <div v-if="replyTo" class="reply-preview border rounded p-2 mb-2 d-flex justify-content-between align-items-center">
+              <div class="small text-truncate" style="max-width:80%;">
+                <strong>{{ replyTo.Sender }}</strong>:
+                <span v-if="replyTo.Content_Type === 'text'">{{ (replyTo.Content && replyTo.Content.length > 120) ? replyTo.Content.slice(0,120) + '...' : replyTo.Content }}</span>
+                <span v-else>📷 Image</span>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-secondary ms-2" @click="cancelReply">x</button>
+            </div>
+            <div v-if="!isMemberInSelectedChat" class="alert alert-warning small mb-2">You are not a member of this chat — you cannot send messages or react.</div>
             <form class="d-flex gap-2 align-items-center" @submit.prevent="sendMessage">
               <input 
                 v-model="newMessage" 
                 type="text" 
                 class="form-control" 
-                placeholder="Type a message..."
-                :disabled="sending"
+                :placeholder="isMemberInSelectedChat ? 'Type a message...' : 'You are not a member of this chat'"
+                :disabled="sending || !isMemberInSelectedChat"
               >
-              <input type="file" accept="image/*" class="form-control form-control-file ms-2" style="max-width:140px;" @change="onImageSelected">
-              <button v-if="imageData" type="button" class="btn btn-outline-secondary ms-2" @click="removeImage">Remove Image</button>
-              <button type="submit" class="btn btn-primary ms-2" :disabled="sending || (!newMessage.trim() && !imageData)">
+              <input type="file" accept="image/*" class="form-control form-control-file ms-2" style="max-width:140px;" :disabled="!isMemberInSelectedChat" @change="onImageSelected">
+              <button v-if="imageData" type="button" class="btn btn-outline-secondary ms-2" :disabled="!isMemberInSelectedChat" @click="removeImage">Remove Image</button>
+              <button type="submit" class="btn btn-primary ms-2" :disabled="sending || (!newMessage.trim() && !imageData) || !isMemberInSelectedChat">
                 {{ sending ? 'Sending...' : 'Send' }}
               </button>
             </form>
@@ -799,18 +886,15 @@ export default {
       </main>
     </div>
 
-    <!-- New Group Modal -->
     <div v-if="showGroupModal" class="modal-backdrop" @click.self="closeGroupModal">
       <div class="modal-dialog modal-search p-3" style="max-width: 520px;">
         <h5 class="mb-3">New Group</h5>
-				
-        <!-- Group Name -->
+		
         <div class="mb-3">
           <label class="form-label small">Group Name</label>
           <input v-model="groupName" type="text" class="form-control form-control-sm" placeholder="Enter group name">
         </div>
-				
-        <!-- Group Photo -->
+		
         <div class="mb-3">
           <label class="form-label small">Group Photo</label>
           <input type="file" accept="image/*" class="form-control form-control-sm" @change="onGroupPhotoSelected">
@@ -818,14 +902,12 @@ export default {
             <img :src="groupPhoto" class="rounded" style="max-width: 100px; max-height: 100px; object-fit: cover;" :alt="groupPhotoFile">
           </div>
         </div>
-				
-        <!-- Search Users to Add -->
+		
         <div class="mb-3">
           <label class="form-label small">Add Members</label>
           <input v-model="groupSearchQuery" type="text" class="form-control form-control-sm" placeholder="Search for users" @input="scheduleGroupSearch" @keyup.enter="doGroupSearch">
         </div>
-				
-        <!-- Group Search Results -->
+		
         <div v-if="groupSearchQuery.trim().length > 0" class="mb-3 border rounded bg-light" style="max-height: 250px; overflow-y: auto;">
           <div v-if="groupSearching" class="text-center p-2"><small>Searching...</small></div>
           <ul v-if="!groupSearching && groupSearchResults.length > 0" class="list-group list-group-flush">
@@ -843,17 +925,14 @@ export default {
           <div v-if="!groupSearching && groupSearchResults.length === 0" class="text-center text-muted p-2" style="font-size: 0.85rem;">No users found</div>
         </div>
 				
-        <!-- Selected Members -->
         <div v-if="selectedForGroup.length > 0" class="mb-3">
           <small class="text-muted">Selected members: <strong>{{ selectedForGroup.length }}</strong></small>
         </div>
 				
-        <!-- Error Message -->
         <div v-if="createGroupError" class="alert alert-danger alert-sm mb-3" role="alert">
           {{ createGroupError }}
         </div>
-				
-        <!-- Buttons -->
+		
         <div class="d-flex justify-content-end gap-2">
           <button class="btn btn-sm btn-secondary" @click="closeGroupModal">Close</button>
           <button class="btn btn-sm btn-primary" :disabled="!groupName.trim() || selectedForGroup.length < 1" @click="createGroup">Create Group</button>
@@ -861,7 +940,6 @@ export default {
       </div>
     </div>
 
-    <!-- Group Settings Modal -->
     <div v-if="showGroupSettings" class="modal-backdrop" @click.self="closeGroupSettings">
       <div class="modal-dialog modal-search p-3" style="max-width: 620px;">
         <h5 class="mb-3">Group Settings</h5>
@@ -925,45 +1003,45 @@ export default {
     </div>
   </div>
 
-    <!-- Forward Modal -->
-    <div v-if="showForwardModal" class="modal-backdrop" @click.self="closeForwardModal">
-      <div class="modal-dialog modal-search p-3" style="max-width: 520px;">
-        <h5 class="mb-3">Forward message</h5>
-        <div class="mb-2">
-          <label class="form-label small">Forward to existing private chat</label>
-          <ul class="list-group list-group-flush mb-2">
-            <li v-for="c in conversations" :key="c.Chat_Id" class="list-group-item d-flex align-items-center justify-content-between">
-              <div>{{ c.Chat_Name }}</div>
-              <button class="btn btn-sm btn-primary" @click="forwardToChat(c.Chat_Id)">Forward</button>
-            </li>
-          </ul>
-        </div>
-        <hr>
-        <div class="mb-3">
-          <label class="form-label small">Or search user to start private chat</label>
-          <input v-model="forwardSearchQuery" type="text" class="form-control form-control-sm" placeholder="Search users" @input="scheduleForwardSearch" @keyup.enter="doForwardSearch">
-        </div>
-        <div v-if="forwardSearchQuery.trim().length > 0" class="border rounded bg-light" style="max-height: 220px; overflow-y: auto;">
-          <div v-if="forwardSearching" class="text-center p-2"><small>Searching...</small></div>
-          <ul v-if="!forwardSearching && forwardSearchResults.length > 0" class="list-group list-group-flush">
-            <li v-for="u in forwardSearchResults" :key="u.User_Id" class="list-group-item d-flex align-items-center justify-content-between">
-              <div class="d-flex align-items-center gap-2">
-                <div>
-                  <img v-if="u.Photo_url" :src="u.Photo_url" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;">
-                </div>
-                <div>{{ u.Username }}</div>
+   
+  <div v-if="showForwardModal" class="modal-backdrop" @click.self="closeForwardModal">
+    <div class="modal-dialog modal-search p-3" style="max-width: 520px;">
+      <h5 class="mb-3">Forward message</h5>
+      <div class="mb-2">
+        <label class="form-label small">Forward to existing private chat</label>
+        <ul class="list-group list-group-flush mb-2">
+          <li v-for="c in conversations" :key="c.Chat_Id" class="list-group-item d-flex align-items-center justify-content-between">
+            <div>{{ c.Chat_Name }}</div>
+            <button class="btn btn-sm btn-primary" @click="forwardToChat(c.Chat_Id)">Forward</button>
+          </li>
+        </ul>
+      </div>
+      <hr>
+      <div class="mb-3">
+        <label class="form-label small">Or search user to start private chat</label>
+        <input v-model="forwardSearchQuery" type="text" class="form-control form-control-sm" placeholder="Search users" @input="scheduleForwardSearch" @keyup.enter="doForwardSearch">
+      </div>
+      <div v-if="forwardSearchQuery.trim().length > 0" class="border rounded bg-light" style="max-height: 220px; overflow-y: auto;">
+        <div v-if="forwardSearching" class="text-center p-2"><small>Searching...</small></div>
+        <ul v-if="!forwardSearching && forwardSearchResults.length > 0" class="list-group list-group-flush">
+          <li v-for="u in forwardSearchResults" :key="u.User_Id" class="list-group-item d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+              <div>
+                <img v-if="u.Photo_url" :src="u.Photo_url" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;">
               </div>
-              <button class="btn btn-sm btn-primary" @click="forwardToUser(u)">Start chat & Forward</button>
-            </li>
-          </ul>
-          <div v-if="!forwardSearching && forwardSearchResults.length === 0" class="text-center text-muted p-2" style="font-size: 0.85rem;">No users found</div>
-        </div>
-        <div v-if="forwardError" class="alert alert-danger small mt-2">{{ forwardError }}</div>
-        <div class="d-flex justify-content-end gap-2 mt-3">
-          <button class="btn btn-sm btn-secondary" @click="closeForwardModal">Close</button>
-        </div>
+              <div>{{ u.Username }}</div>
+            </div>
+            <button class="btn btn-sm btn-primary" @click="forwardToUser(u)">Start chat & Forward</button>
+          </li>
+        </ul>
+        <div v-if="!forwardSearching && forwardSearchResults.length === 0" class="text-center text-muted p-2" style="font-size: 0.85rem;">No users found</div>
+      </div>
+      <div v-if="forwardError" class="alert alert-danger small mt-2">{{ forwardError }}</div>
+      <div class="d-flex justify-content-end gap-2 mt-3">
+        <button class="btn btn-sm btn-secondary" @click="closeForwardModal">Close</button>
       </div>
     </div>
+  </div>
 </template>
 
 <style scoped>
@@ -1072,7 +1150,7 @@ export default {
 	animation: pop-in 120ms ease-out;
 }
 
-/* When the message is right aligned, push picker to the right edge */
+
 .d-flex.flex-column.align-items-end .reaction-picker {
 	right: 0;
 	left: auto;
@@ -1090,7 +1168,7 @@ export default {
 	margin-left: 6px;
 }
 
-/* Message bubble sizing and wrapping */
+
 .message-bubble {
 	max-width: min(75%, 820px);
 	overflow-wrap: break-word;
@@ -1099,13 +1177,22 @@ export default {
 	box-sizing: border-box;
 }
 
-/* Ensure images don't overflow message bubble */
+
 .message-bubble .message-image {
 	max-width: 100%;
 	height: auto;
 }
 
-/* Prevent horizontal scroll of messages container */
+.reply-snippet {
+	background: rgba(0,0,0,0.03);
+	padding: 4px 8px;
+	border-radius: 4px;
+}
+.reply-preview {
+	background: rgba(0,0,0,0.03);
+}
+
+
 .messages-container {
 	overflow-x: hidden;
 }

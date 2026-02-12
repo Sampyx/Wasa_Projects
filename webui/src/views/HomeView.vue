@@ -661,7 +661,7 @@ export default {
                 </div>
                 <div v-if="conv.Chat_Type === 'group'" class="flex-grow-1">
                   <div class="text-truncate d-block"><strong>{{ conv.Chat_Name }}</strong></div>  
-                  <div v-if="conv.ContentType === 'text'" class="text-truncate text-muted small">{{ conv.Sender }}: {{ (conv.LastMessage.length > 12 ? conv.LastMessage.slice(0, 12) + '...' : conv.LastMessage) }}</div>
+                  <div v-if="conv.ContentType === 'text'" class="text-truncate text-muted small">{{ conv.Sender }}: {{ (conv.LastMessage ? (conv.LastMessage.length > 12 ? conv.LastMessage.slice(0, 12) + '...' : conv.LastMessage) : '') }}</div>
                   <div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">
                     <span v-if="conv.LastMessage && conv.LastMessage.length > 0">{{ conv.Sender }}: 📷 {{ conv.LastMessage }}</span>
                     <span v-else>{{ conv.Sender }}: 📷 Image</span>
@@ -670,7 +670,7 @@ export default {
                 </div>
                 <div v-else class="flex-grow-1">
                   <strong class="text-truncate d-block">{{ conv.Chat_Name }}</strong>
-                  <div v-if="conv.ContentType === 'text'" class="text-truncate text-muted small">{{ (conv.LastMessage.length > 12 ? conv.LastMessage.slice(0, 12) + '...' : conv.LastMessage) }}</div>
+                  <div v-if="conv.ContentType === 'text'" class="text-truncate text-muted small">{{ (conv.LastMessage ? (conv.LastMessage.length > 12 ? conv.LastMessage.slice(0, 12) + '...' : conv.LastMessage) : '') }}</div>
                   <div v-else-if="conv.ContentType === 'image'" class="text-truncate text-muted small">
                     <span v-if="conv.LastMessage && conv.LastMessage.length > 0">📷 {{ conv.LastMessage }}</span>
                     <span v-else>📷 Image</span>

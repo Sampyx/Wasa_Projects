@@ -1,8 +1,13 @@
 <script setup>
-import {RouterView} from 'vue-router';
+import {RouterView, getCurrentInstance} from 'vue';
+const { appContext } = getCurrentInstance();
+const globalError = appContext.config.globalProperties.$globalError;
 </script>
 <template>
-  <RouterView />
+  <div>
+    <ErrorMsg v-if="globalError && globalError.message" :msg="globalError.message" />
+    <RouterView />
+  </div>
 </template>
 <style>	
 

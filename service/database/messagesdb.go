@@ -9,10 +9,7 @@ import (
 )
 
 func (db *appdbimpl) SendMessage(chatId, senderId int64, content string, fileContent string, contentType string, isForwarded bool) (int64, error) {
-	/* user, err := db.GetUserById(senderId)
-	if err != nil {
-		return 0, fmt.Errorf("Database error: %w", err)
-	} */
+
 	members, err := db.GetGroupMembers(chatId)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
@@ -27,7 +24,7 @@ func (db *appdbimpl) SendMessage(chatId, senderId int64, content string, fileCon
 	if !isMember {
 		return 0, fmt.Errorf("User is not a member of the chat")
 	}
-	// change to sender instead of senderId
+
 	result, err := db.c.Exec("INSERT INTO messages (chat_id, sender_id, content, file_content, content_type, is_forwarded) VALUES (?, ?, ?, ?, ?, ?)", chatId, senderId, content, fileContent, contentType, isForwarded)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
@@ -67,7 +64,7 @@ func (db *appdbimpl) DeleteMessage(messageId, chatId, userId int64) error {
 }
 
 func (db *appdbimpl) MessageRead(chatId, userId int64) error {
-	// 1. Insert receipts for all messages in this chat NOT sent by the current user
+
 	_, err := db.c.Exec(`
 		INSERT OR IGNORE INTO message_receipts (message_id, user_id)
 		SELECT message_id, ?
@@ -78,8 +75,6 @@ func (db *appdbimpl) MessageRead(chatId, userId int64) error {
 		return fmt.Errorf("Database error inserting receipts: %w", err)
 	}
 
-	// 2. Update status to 'read' for messages where receipt count equals recipient count
-	// Recipient count = (Total Chat Members) - 1 (The Sender)
 	_, err = db.c.Exec(`
 		UPDATE messages
 		SET status = 'read'
@@ -102,7 +97,7 @@ func (db *appdbimpl) MessageRead(chatId, userId int64) error {
 func (db *appdbimpl) ForwardMessage(messageId, sourceChatId, destChatId, senderId int64) (int64, error) {
 	var content, contentType string
 	var fileContent sql.NullString
-	// Assuming you updated the schema to support file_content retrieval if forwarding keeps it
+
 	err := db.c.QueryRow("SELECT content, content_type, file_content FROM messages WHERE message_id = ? AND chat_id = ?", messageId, sourceChatId).Scan(&content, &contentType, &fileContent)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
@@ -121,7 +116,7 @@ func (db *appdbimpl) GetMessageById(messageId int64) (*struct_types.Message, err
 		Scan(&message.Message_Id, &message.Chat_Id, &message.Sender, &message.Content, &message.Content_Type, &message.Sent_At, &message.Status, &message.IsForwarded)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("Not found") // Message not found
+			return nil, fmt.Errorf("Not found")
 		}
 		return nil, fmt.Errorf("Database error: %w", err)
 	}

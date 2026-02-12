@@ -17,7 +17,7 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	err := db.c.QueryRow(query, chatId).Scan(&chat.Chat_Id, &chat.Chat_Type, &chatName, &groupIcon, &chat.Created_At)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("Not found") // Chat not found
+			return nil, fmt.Errorf("Not found")
 		}
 		return nil, fmt.Errorf("Database error: %w", err)
 	}
@@ -27,7 +27,7 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 	if groupIcon.Valid {
 		chat.Group_Icon = groupIcon.String
 	}
-	// Get members
+
 	memberQuery := "SELECT user_id FROM chat_members WHERE chat_id = ?"
 	rows, err := db.c.Query(memberQuery, chatId)
 
@@ -52,7 +52,7 @@ func (db *appdbimpl) GetChatById(chatId int64) (*struct_types.Chat, error) {
 
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return chat, nil // No messages found, return chat without messages
+			return chat, nil
 		}
 
 		return nil, fmt.Errorf("Database error: %w", err)

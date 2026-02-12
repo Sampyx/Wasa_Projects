@@ -99,8 +99,6 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 	if !checkAuth(w, r) {
 		return
 	}
-	// ... code continues -> wait, I cannot use replace like this if I don't give 3-5 lines context
-	// Ah, I need to see the file to replace properly. I will read it first.
 
 	chatId, err := strconv.ParseInt(ps.ByName("chatId"), 10, 64)
 	if err != nil {
@@ -112,8 +110,7 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
-	// Validate content length: text messages must be between 1 and 1000 chars.
-	// Allow content to be empty if file_content is present
+
 	if len(newMessage.Content) < 1 && len(newMessage.File_Content) < 1 {
 		http.Error(w, "Message content length is invalid", http.StatusBadRequest)
 		return

@@ -158,7 +158,6 @@ func (rt *_router) setGroupName(w http.ResponseWriter, r *http.Request, ps httpr
 		return
 	}
 
-	// database implementation
 	queryValues := r.URL.Query()
 	groupId, err := strconv.Atoi(queryValues.Get("chat_id"))
 	if err != nil {

@@ -209,7 +209,6 @@ export default {
 			try {
 				const resp = await axios.post('/chats', { user_id: userId });
 				await this.getConversations();
-				const newChat = resp.data;
 				this.searchQuery = '';
 				this.searchResults = [];
 			
@@ -236,9 +235,7 @@ export default {
 				this.createGroupSuccess = 'Group created';
 				this.showGroupModal = false;
 				await this.getConversations();
-				const groupChat = resp.data;
-				this.selectedConversation = groupChat;
-				await this.getConversation(groupChat.Chat_Id );
+				// Do not auto-open the new group; just refresh the conversation list
 			} catch (e) {
 				console.error('Create group failed', e);
 				this.createGroupError = e.response ? (e.response.data || e.response.statusText) : e.message;

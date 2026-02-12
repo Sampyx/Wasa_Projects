@@ -21,7 +21,7 @@ func (db *appdbimpl) GetUserById(id int64) (*struct_types.User, error) {
 	err := db.c.QueryRow(query, id).Scan(&user.User_Id, &user.Username, &user.Photo_url)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("Not found") // User not found
+			return nil, fmt.Errorf("Not found")
 		}
 		return nil, fmt.Errorf("Database error: %w", err)
 	}
@@ -34,7 +34,7 @@ func (db *appdbimpl) SearchUsers(queryStr string, userid int64) ([]*struct_types
 	rows, err := db.c.Query(query, queryStrWildcard, userid)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("User not found") // No users found
+			return nil, fmt.Errorf("User not found")
 		}
 		return nil, fmt.Errorf("Database error: %w", err)
 	}
@@ -63,7 +63,7 @@ func (db *appdbimpl) GetUserByUsername(username string) (*struct_types.User, err
 	err := db.c.QueryRow(query, username).Scan(&user.User_Id, &user.Username, &user.Photo_url)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil // User not found
+			return nil, nil
 		}
 		return nil, fmt.Errorf("Database error: %w", err)
 	}
@@ -83,7 +83,7 @@ func (db *appdbimpl) DoLogin(username string, photo_url string) (*struct_types.U
 		return user, nil
 
 	}
-	// User not found, create new user
+
 	newUser := &struct_types.User{
 		Username:  username,
 		Photo_url: photo_url,
@@ -110,8 +110,6 @@ func (db *appdbimpl) SetMyUserName(userId int64, newUsername string) error {
 	_, err := db.c.Exec("UPDATE users SET username = ? WHERE user_id = ?", newUsername, userId)
 
 	if err != nil {
-
-		// Check if the error is because the username is already taken (UNIQUE constraint violation)
 
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return fmt.Errorf("Username '%s' is already taken", newUsername)

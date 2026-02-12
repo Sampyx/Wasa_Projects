@@ -85,7 +85,6 @@ func New(db *sql.DB) (AppDatabase, error) {
 		return nil, errors.New("database is required when building a AppDatabase")
 	}
 
-	// Check if table exists. If not, the database is empty, and we need to create the structure
 	var tableName string
 	err := db.QueryRow(`SELECT name FROM sqlite_master WHERE type='table' AND name='users';`).Scan(&tableName)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -160,10 +159,9 @@ func New(db *sql.DB) (AppDatabase, error) {
 		return nil, fmt.Errorf("error checking for existing tables: %w", err)
 	}
 
-	// Manual migration for existing tables (ignoring errors if columns exist)
 	_, _ = db.Exec("ALTER TABLE messages ADD COLUMN is_forwarded BOOLEAN DEFAULT 0;")
 	_, _ = db.Exec("ALTER TABLE messages ADD COLUMN file_content TEXT;")
-	// Create message_receipts if not exists (in case users/chats tables existed but this one didnt)
+
 	_, _ = db.Exec(`CREATE TABLE IF NOT EXISTS message_receipts (
 		receipt_id INTEGER PRIMARY KEY AUTOINCREMENT,
 		message_id INTEGER NOT NULL,

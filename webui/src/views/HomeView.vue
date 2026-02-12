@@ -77,8 +77,8 @@ export default {
 		startPolling() {
 			this.stopPolling();
 			this.pollTimer = setInterval(() => {
-				this.getConversations(true);
-				this.refreshActiveChat();
+				this.getConversations(true).catch(e => console.warn('poll getConversations failed', e));
+				this.refreshActiveChat().catch(e => console.warn('poll refreshActiveChat failed', e));
 			}, this.pollIntervalMs);
 		},
 		stopPolling() {
@@ -88,9 +88,19 @@ export default {
 			}
 		},
 		async refreshActiveChat() {
-			if (!this.selectedConversation) return;
-			await this.getConversation(this.selectedConversation.Chat_Id);
-			this.selectConversation(this.selectedConversation);
+			// Capture the selected conversation to avoid races where it changes during async calls
+			const conv = this.selectedConversation;
+			if (!conv) return;
+			try {
+				if (!conv.Chat_Id) {
+					console.warn('refreshActiveChat: skipping invalid conv', conv);
+					return;
+				}
+				await this.getConversation(conv.Chat_Id);
+				this.selectConversation(conv);
+			} catch (e) {
+				console.warn('refreshActiveChat failed', e);
+			}
 		},
 		// Scroll messages container to the bottom
 		scrollChatToBottom() {
@@ -259,11 +269,23 @@ export default {
 			}
 			// Ensure we always have a Chat_Name (guard against partial objects during polling)
 			conv.Chat_Name = conv.Chat_Name || '';
+			if (!conv.Chat_Id) {
+				console.warn('selectConversation: missing Chat_Id for conv', conv);
+				return;
+			}
 			this.selectedConversation = conv;
 			this.showGroupSettings = false;
-			await this.getConversation(conv.Chat_Id);
+			try {
+				await this.getConversation(conv.Chat_Id);
+			} catch (e) {
+				console.warn('selectConversation getConversation failed', e);
+			}
 		},
 		async getConversation(conversationId) {
+			if (!conversationId) {
+				console.warn('getConversation: invalid conversationId', conversationId);
+				return;
+			}
 			try {
 				const response = await axios.get(`/chats/${conversationId}/messages`);
 				this.chatMessages = response.data;
@@ -279,9 +301,10 @@ export default {
 			}
 		},
 		openGroupSettings() {
-			if (!this.selectedConversation || this.selectedConversation.Chat_Type !== 'group') return;
-			this.groupEditName = this.selectedConversation.Chat_Name || '';
-			this.groupEditPhoto = this.selectedConversation.Photo_url || '';
+			const conv = this.selectedConversation;
+			if (!conv || conv.Chat_Type !== 'group') return;
+			this.groupEditName = conv.Chat_Name || '';
+			this.groupEditPhoto = conv.Photo_url || '';
 			this.groupEditPhotoFile = null;
 			this.groupMemberSearchQuery = '';
 			this.groupMemberSearchResults = [];
@@ -298,11 +321,12 @@ export default {
 			}
 		},
 		async loadGroupMembers() {
-			if (!this.selectedConversation) return;
+			const conv = this.selectedConversation;
+			if (!conv) return;
 			this.groupMembersLoading = true;
 			this.groupMembersError = null;
 			try {
-				const resp = await axios.get(`/groups/${this.selectedConversation.Chat_Id}/members?chat_id=${this.selectedConversation.Chat_Id}`);
+				const resp = await axios.get(`/groups/${conv.Chat_Id}/members?chat_id=${conv.Chat_Id}`);
 				this.groupMembers = resp.data || [];
 			} catch (e) {
 				this.groupMembersError = e.response ? (e.response.data || e.response.statusText) : e.message;
@@ -319,15 +343,16 @@ export default {
 			reader.readAsDataURL(file);
 		},
 		async saveGroupSettings() {
-			if (!this.selectedConversation) return;
+			const conv = this.selectedConversation;
+			if (!conv) return;
 			this.groupSettingsError = null;
 			this.groupSettingsSuccess = null;
-			const chatId = this.selectedConversation.Chat_Id;
+			const chatId = conv.Chat_Id;
 			try {
-				if (this.groupEditName && this.groupEditName.trim() !== this.selectedConversation.Chat_Name) {
+				if (this.groupEditName && this.groupEditName.trim() !== conv.Chat_Name) {
 					await axios.put(`/groups/${chatId}/name?chat_id=${chatId}`, { group_name: this.groupEditName.trim() });
 				}
-				if (this.groupEditPhoto && this.groupEditPhoto !== this.selectedConversation.Photo_url) {
+				if (this.groupEditPhoto && this.groupEditPhoto !== conv.Photo_url) {
 					await axios.put(`/groups/${chatId}/photo?chat_id=${chatId}`, { group_icon: this.groupEditPhoto });
 				}
 				this.groupSettingsSuccess = 'Group updated';

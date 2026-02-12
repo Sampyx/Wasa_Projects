@@ -565,12 +565,30 @@ export default {
 				await this.getConversations();
 			} catch (e) {
 				console.error('Delete message failed', e);
-				alert('Delete failed: ' + (e.response ? (e.response.data || e.response.statusText) : e.message));
+				let errText = 'Delete failed.';
+				if (e.response && e.response.data) {
+					const data = e.response.data;
+					if (typeof data === 'string') {
+						try { const parsed = JSON.parse(data); errText = parsed.error || parsed.message || data } catch (_) { errText = data }
+					} else if (typeof data === 'object' && data !== null) {
+						errText = data.error || data.message || JSON.stringify(data)
+					} else {
+						errText = e.response.statusText || errText
+					}
+				} else {
+					errText = e.message || errText
+				}
+				alert(errText);
 			}
 		},
 		confirmDeleteFromPicker(msg) {
 			console.log('confirmDeleteFromPicker called', msg.Message_Id, 'chat', msg.Chat_Id, 'msg.Sender', msg.Sender, 'myUsername', this.myUsername);
 			this.reactionPickerFor = null;
+			// Client-side guard: only allow deleting messages if you're the sender
+			if (msg.Sender !== this.myUsername) {
+				alert('You can only delete messages you sent.');
+				return;
+			}
 			if (confirm('Delete this message?')) {
 				this.deleteMessage(msg);
 			}
@@ -607,7 +625,7 @@ export default {
           <div>
             <input v-model="searchQuery" type="search" class="form-control form-control-sm" placeholder="Search users" :disabled="searching" @input="scheduleSearch" @keyup.enter="doSearch">
           </div>
-          <!-- Search Results - shown directly under search bar -->
+         
           <div v-if="searchQuery.trim().length > 0" class="mt-2 border rounded bg-light" style="max-height: 300px; overflow-y: auto;">
             <div v-if="searching" class="text-center p-2"><small>Searching...</small></div>
             <div v-if="searchError" class="text-danger small p-2">{{ searchError }}</div>
@@ -697,7 +715,7 @@ export default {
               :key="msg.Message_Id" 
               class="d-flex flex-column"
             >
-              <!-- Group message from others: show avatar + name -->
+              
               <div v-if="selectedConversation && selectedConversation.Chat_Type === 'group' && msg.Sender !== myUsername" class="d-flex align-items-start gap-2">
                 <div class="me-2">
                   <img v-if="msg.Photo_url" :src="msg.Photo_url" class="rounded-circle" style="width:36px;height:36px;object-fit:cover;">
@@ -722,6 +740,7 @@ export default {
                     <div class="d-flex align-items-center gap-2 me-2 message-actions">
                       <div class="position-relative">
                         <button class="btn btn-sm btn-light reaction-add" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">+</button>
+                        <button class="btn btn-sm btn-light" title="Reply" @click.stop="startReply(msg)">↩ Reply</button>
                         <div v-if="reactionPickerFor === msg.Message_Id" class="reaction-picker">
                           <div class="d-flex flex-wrap gap-1 mb-2">
                             <button v-for="emoji in reactionOptions" :key="emoji" class="btn btn-sm" @click="toggleReaction(msg, emoji)">{{ emoji }}</button>
@@ -752,7 +771,6 @@ export default {
                 </div>
               </div>
 
-              <!-- Default message layout (private chats and my messages) -->
               <div v-else :class="msg.Sender === myUsername ? 'd-flex flex-column align-items-end' : 'd-flex flex-column align-items-start'">
                 <div 
                   class="p-2 rounded message-bubble"
@@ -774,6 +792,7 @@ export default {
                   <div class="d-flex align-items-center gap-2 me-2 message-actions">
                     <div class="position-relative">
                       <button class="btn btn-sm btn-light reaction-add" @click="reactionPickerFor = reactionPickerFor === msg.Message_Id ? null : msg.Message_Id">+</button>
+                      <button class="btn btn-sm btn-light" title="Reply" @click.stop="startReply(msg)">↩ Reply</button>
                       <div v-if="reactionPickerFor === msg.Message_Id" class="reaction-picker">
                         <div class="d-flex flex-wrap gap-1 mb-2">
                           <button v-for="emoji in reactionOptions" :key="emoji" class="btn btn-sm" @click="toggleReaction(msg, emoji)">{{ emoji }}</button>
@@ -843,18 +862,15 @@ export default {
       </main>
     </div>
 
-    <!-- New Group Modal -->
     <div v-if="showGroupModal" class="modal-backdrop" @click.self="closeGroupModal">
       <div class="modal-dialog modal-search p-3" style="max-width: 520px;">
         <h5 class="mb-3">New Group</h5>
-				
-        <!-- Group Name -->
+		
         <div class="mb-3">
           <label class="form-label small">Group Name</label>
           <input v-model="groupName" type="text" class="form-control form-control-sm" placeholder="Enter group name">
         </div>
-				
-        <!-- Group Photo -->
+		
         <div class="mb-3">
           <label class="form-label small">Group Photo</label>
           <input type="file" accept="image/*" class="form-control form-control-sm" @change="onGroupPhotoSelected">
@@ -862,14 +878,12 @@ export default {
             <img :src="groupPhoto" class="rounded" style="max-width: 100px; max-height: 100px; object-fit: cover;" :alt="groupPhotoFile">
           </div>
         </div>
-				
-        <!-- Search Users to Add -->
+		
         <div class="mb-3">
           <label class="form-label small">Add Members</label>
           <input v-model="groupSearchQuery" type="text" class="form-control form-control-sm" placeholder="Search for users" @input="scheduleGroupSearch" @keyup.enter="doGroupSearch">
         </div>
-				
-        <!-- Group Search Results -->
+		
         <div v-if="groupSearchQuery.trim().length > 0" class="mb-3 border rounded bg-light" style="max-height: 250px; overflow-y: auto;">
           <div v-if="groupSearching" class="text-center p-2"><small>Searching...</small></div>
           <ul v-if="!groupSearching && groupSearchResults.length > 0" class="list-group list-group-flush">
@@ -887,17 +901,14 @@ export default {
           <div v-if="!groupSearching && groupSearchResults.length === 0" class="text-center text-muted p-2" style="font-size: 0.85rem;">No users found</div>
         </div>
 				
-        <!-- Selected Members -->
         <div v-if="selectedForGroup.length > 0" class="mb-3">
           <small class="text-muted">Selected members: <strong>{{ selectedForGroup.length }}</strong></small>
         </div>
 				
-        <!-- Error Message -->
         <div v-if="createGroupError" class="alert alert-danger alert-sm mb-3" role="alert">
           {{ createGroupError }}
         </div>
-				
-        <!-- Buttons -->
+		
         <div class="d-flex justify-content-end gap-2">
           <button class="btn btn-sm btn-secondary" @click="closeGroupModal">Close</button>
           <button class="btn btn-sm btn-primary" :disabled="!groupName.trim() || selectedForGroup.length < 1" @click="createGroup">Create Group</button>
@@ -905,7 +916,6 @@ export default {
       </div>
     </div>
 
-    <!-- Group Settings Modal -->
     <div v-if="showGroupSettings" class="modal-backdrop" @click.self="closeGroupSettings">
       <div class="modal-dialog modal-search p-3" style="max-width: 620px;">
         <h5 class="mb-3">Group Settings</h5>
@@ -969,7 +979,7 @@ export default {
     </div>
   </div>
 
-    <!-- Forward Modal -->
+   
     <div v-if="showForwardModal" class="modal-backdrop" @click.self="closeForwardModal">
       <div class="modal-dialog modal-search p-3" style="max-width: 520px;">
         <h5 class="mb-3">Forward message</h5>
@@ -1116,7 +1126,7 @@ export default {
 	animation: pop-in 120ms ease-out;
 }
 
-/* When the message is right aligned, push picker to the right edge */
+
 .d-flex.flex-column.align-items-end .reaction-picker {
 	right: 0;
 	left: auto;
@@ -1134,7 +1144,7 @@ export default {
 	margin-left: 6px;
 }
 
-/* Message bubble sizing and wrapping */
+
 .message-bubble {
 	max-width: min(75%, 820px);
 	overflow-wrap: break-word;
@@ -1143,7 +1153,7 @@ export default {
 	box-sizing: border-box;
 }
 
-/* Ensure images don't overflow message bubble */
+
 .message-bubble .message-image {
 	max-width: 100%;
 	height: auto;
@@ -1158,7 +1168,7 @@ export default {
 	background: rgba(0,0,0,0.03);
 }
 
-/* Prevent horizontal scroll of messages container */
+
 .messages-container {
 	overflow-x: hidden;
 }

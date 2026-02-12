@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -173,7 +174,23 @@ func (rt *_router) deleteMessage(w http.ResponseWriter, r *http.Request, ps http
 		return
 	}
 	if err := rt.db.DeleteMessage(messageId, chatId, int64(userId)); err != nil {
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		errMsg := err.Error()
+		if strings.Contains(errMsg, "User is not the sender") {
+			w.Header().Set("content-type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": errMsg})
+			return
+		}
+		if strings.Contains(strings.ToLower(errMsg), "not found") || strings.Contains(strings.ToLower(errMsg), "not deleted") {
+			w.Header().Set("content-type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": errMsg})
+			return
+		}
+		rt.baseLogger.WithError(err).Error("Delete message failed")
+		w.Header().Set("content-type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "Database error"})
 		return
 	}
 	w.Header().Set("content-type", "application/json")

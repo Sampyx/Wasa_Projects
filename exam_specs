@@ -1,0 +1,66 @@
+WASAtext – Homework 3 (Vue)
+Verifica delle funzionalità interattive
+Incoraggiamo fortemente tutti gli studenti WASA a verificare che il proprio codice esegua
+correttamente le principali operazioni richieste dalla specifica del progetto. A tal fine, forniamo la
+seguente checklist.
+Si suggerisce di:
+a) eseguire l’applicazione come segue:
+BACKEND:
+• Impostare la versione del toolchain Go a 1.25.1:
+1) su Windows: set GOTOOLCHAIN=go1.25.1
+2) su Mac e Linux: export GOTOOLCHAIN=go1.25.1
+• Pulire le dipendenze go.mod e vendor localmente:
+1) go mod tidy
+2) go mod vendor
+• Avviare il backend e verificare che funzioni correttamente:
+1) go run ./cmd/webapi
+FRONTEND:
+• Entrare nel container Node.js:
+1) ./open-node.sh
+• Installare le dipendenze, compilare ed eseguire:
+1) yarn install
+2) yarn run vite build --mode production
+3) yarn run vite preview --host 0.0.0.0 --port 4173 --strictPort
+b) utilizzare più finestre o browser per effettuare l’accesso simultaneo di più utenti.
+c) effettuare alcuni test utilizzando un dispositivo diverso (ad es. telefono mobile o secondo laptop)
+connesso alla stessa rete.
+Checklist
+1 Login utenti (Vincolo Hard): tre utenti (A, B e C) effettuano l’accesso all’applicazione.
+2 Messaggio diretto semplice (Vincolo Hard): l’utente A invia un messaggio a B.
+3 Spunte di lettura: una singola spunta è mostrata nella chat di A. Quando B apre la chat,
+appaiono due spunte nella chat di A. Nessuna spunta è mostrata nella chat di B.
+4 Aggiornamento automatico: liste delle conversazioni, viste chat e spunte vengono aggiornate
+automaticamente senza ricaricare manualmente la pagina.
+5 Messaggio multimediale: l’utente A invia a B un messaggio contenente testo e un’immagine
+caricata (non URL).
+6 Risposte: l’utente B risponde a tutti i messaggi di A. Nella risposta deve comparire uno snippet
+del testo originale e l’icona dell’immagine (quando si risponde a un messaggio con immagine).
+7 Reazioni I: l’utente B reagisce al primo messaggio di A (con una singola emoji). La reazione
+deve essere visibile nelle chat di A e B. B può aggiungere al massimo una reazione (ma può
+rimuoverla).
+8 Creazione gruppo: l’utente A crea un gruppo G includendo B e C e invia un messaggio al
+gruppo.
+9 Conferme di lettura: l’utente A osserva l’indicatore del messaggio. La doppia spunta deve
+apparire solo quando sia B sia C hanno aperto il messaggio.
+10 Reazioni II: l’utente B reagisce a un messaggio di A (con una singola emoji). L’utente A deve
+poter vedere che B è l’autore della reazione.
+11 Gestione gruppo: l’utente C abbandona il gruppo. C non può più ricevere messaggi dal gruppo,
+leggerne il contenuto o inviare messaggi.
+12 Inoltro: l’utente B inoltra un messaggio di A a C. C deve vedere un chiaro indicatore che il
+messaggio è stato “Inoltrato”.
+13 Vincolo profilo: l’utente A tenta di cambiare il proprio nome profilo con quello di B. L’operazione
+deve fallire e produrre un messaggio di errore chiaro.
+14 Aggiornamento profilo: l’utente A cambia il proprio nome profilo (con uno disponibile) e
+l’immagine profilo. Le modifiche devono propagarsi automaticamente a tutte le viste chat, liste
+chat e liste contatti aperte.
+15 Branding del gruppo: l’utente B cambia nome e immagine del gruppo G. L’aggiornamento deve
+propagarsi istantaneamente alle liste chat di tutti gli utenti.
+16 Persistenza (Vincolo Hard): l’utente B effettua il logout e successivamente il login. Tutti i
+messaggi, gruppi e dati profilo precedenti devono persistere correttamente.
+Questa checklist sarà verificata durante la valutazione finale del homework, che si terrà l’ultimo
+giovedì prima di ogni appello orale.
+NON saranno ammessi all’esame orale:
+• progetti che non rispettano i vincoli hard
+• progetti che non riescono ad avviarsi se lanciati secondo le istruzioni specificate
+• progetti che non possono essere eseguiti su un dispositivo diverso connesso alla stessa rete
+Inoltre, verranno detratti 2 punti per ogni elemento della checklist che non supera la verifica.

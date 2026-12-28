@@ -102,7 +102,7 @@ func (db *appdbimpl) MessageRead(chatId, userId int64) error {
 func (db *appdbimpl) ForwardMessage(messageId, sourceChatId, destChatId, senderId int64) (int64, error) {
 	var content, contentType string
 	var fileContent sql.NullString
-	// Assuming you updated the schema to support file_content retrieval if forwarding keeps it
+
 	err := db.c.QueryRow("SELECT content, content_type, file_content FROM messages WHERE message_id = ? AND chat_id = ?", messageId, sourceChatId).Scan(&content, &contentType, &fileContent)
 	if err != nil {
 		return 0, fmt.Errorf("Database error: %w", err)
@@ -124,7 +124,7 @@ func (db *appdbimpl) GetMessageById(messageId int64) (*struct_types.Message, err
 		Scan(&message.Message_Id, &message.Chat_Id, &message.Sender, &photoURL, &message.Content, &fileContent, &message.Content_Type, &message.Sent_At, &message.Status, &message.IsForwarded, &replyTo)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("Not found") // Message not found
+			return nil, fmt.Errorf("Not found")
 		}
 		return nil, fmt.Errorf("Database error: %w", err)
 	}

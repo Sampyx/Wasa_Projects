@@ -319,11 +319,11 @@ export default {
 			try {
 				const resp = await axios.get(`/groups/${this.selectedConversation.Chat_Id}/members?chat_id=${this.selectedConversation.Chat_Id}`);
 				this.groupMembers = resp.data || [];
-				// Update membership flag immediately
+				
 				this.isMemberInSelectedChat = (this.groupMembers || []).some(m => Number(m.User_Id) === Number(this.myUserId));
 			} catch (e) {
 				this.groupMembersError = e.response ? (e.response.data || e.response.statusText) : e.message;
-				// If loading members fails, mark as non-member to prevent actions
+				
 				this.isMemberInSelectedChat = false;
 			} finally {
 				this.groupMembersLoading = false;
@@ -412,7 +412,7 @@ export default {
 			try {
 				let message;
 				if (this.imageData) {
-					// Support both image and text caption
+					
 					message = { content: this.newMessage || '', file_content: this.imageData, content_type: 'image' };
 				} else {
 					message = { content: this.newMessage, content_type: 'text' };

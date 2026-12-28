@@ -1,115 +1,101 @@
-# Fantastic coffee (decaffeinated)
+# WASAText
 
-This repository contains the basic structure for [Web and Software Architecture](http://gamificationlab.uniroma1.it/en/wasa/) homework project.
-It has been described in class.
+WASAText is a web messaging application developed for the Web and Software Architecture (WASA) course at Sapienza University of Rome. Starting from the course's **Fantastic coffee (decaffeinated)** template, I implemented the chat interface, REST API, and database operations for individual and group conversations.
 
-"Fantastic coffee (decaffeinated)" is a simplified version for the WASA course, not suitable for a production environment.
-The full version can be found in the "Fantastic Coffee" repository.
+The application uses a **Vue 3** frontend, a **Go** backend, and **SQLite** for storing users, conversations, messages, and reactions.
 
-## Project structure
+## Features
 
-* `cmd/` contains all executables; Go programs here should only do "executable-stuff", like reading options from the CLI/env, etc.
-	* `cmd/healthcheck` is an example of a daemon for checking the health of servers daemons; useful when the hypervisor is not providing HTTP readiness/liveness probes (e.g., Docker engine)
-	* `cmd/webapi` contains an example of a web API server daemon
-* `demo/` contains a demo config file
-* `doc/` contains the documentation (usually, for APIs, this means an OpenAPI file)
-* `service/` has all packages for implementing project-specific functionalities
-	* `service/api` contains an example of an API server
-	* `service/globaltime` contains a wrapper package for `time.Time` (useful in unit testing)
-* `vendor/` is managed by Go, and contains a copy of all dependencies
-* `webui/` is an example of a web frontend in Vue.js; it includes:
-	* Bootstrap JavaScript framework
-	* a customized version of "Bootstrap dashboard" template
-	* feather icons as SVG
-	* Go code for release embedding
+- **User profiles:** log in with a username, create an account on first login, and update your username and profile photo.
+- **Individual chats:** search for other users and start a conversation.
+- **Group chats:** create groups, update their name and photo, and manage members.
+- **Messages:** send text and images, reply to messages, forward them to other chats, and delete your own messages.
+- **Reactions:** add and remove emoji reactions and see who reacted.
+- **Read receipts:** display message read status.
+- **Automatic updates:** refresh conversations and the active chat every six seconds through polling.
 
-Other project files include:
-* `open-node.sh` starts a new (temporary) container using `node:20` image for safe and secure web frontend development (you don't want to use `node` in your system, do you?).
+Login uses the course project's simplified username-based flow, without passwords.
 
-## Go vendoring
+## Technology and structure
 
-This project uses [Go Vendoring](https://go.dev/ref/mod#vendoring). You must use `go mod vendor` after changing some dependency (`go get` or `go mod tidy`) and add all files under `vendor/` directory in your commit.
+The frontend uses Vue Router for navigation, Axios for API requests, and Bootstrap for styling. The Go backend exposes HTTP endpoints and stores application data in SQLite. The API specification is available in [doc/api.yaml](doc/api.yaml).
 
-For more information about vendoring:
+- `webui/`: Vue frontend, including login, chat, and profile views.
+- `service/api/`: HTTP handlers for login, profiles, chats, messages, reactions, and groups.
+- `service/database/`: SQLite schema and database operations.
+- `service/struct_types/`: shared Go data structures.
+- `cmd/webapi/`: backend entry point and configuration.
+- `cmd/healthcheck/`: health-check utility provided by the template.
+- `doc/`: OpenAPI documentation.
+- `demo/`: example backend configuration.
+- `vendor/`: vendored Go dependencies.
+- `Dockerfile.backend`, `Dockerfile.frontend`, and `docker-compose.yml`: container builds and local deployment.
 
-* https://go.dev/ref/mod#vendoring
-* https://www.ardanlabs.com/blog/2020/04/modules-06-vendoring.html
+## Run with Docker
 
-## Node/YARN vendoring
-
-This repository uses `yarn` and a vendoring technique that exploits the ["Offline mirror"](https://yarnpkg.com/features/caching). As for the Go vendoring, the dependencies are inside the repository.
-
-You should commit the files inside the `.yarn` directory.
-
-## How to set up a new project from this template
-
-You need to:
-
-* Change the Go module path to your module path in `go.mod`, `go.sum`, and in `*.go` files around the project
-* Rewrite the API documentation `doc/api.yaml`
-* If no web frontend is expected, remove `webui` and `cmd/webapi/register-webui.go`
-* Update top/package comment inside `cmd/webapi/main.go` to reflect the actual project usage, goal, and general info
-* Update the code in `run()` function (`cmd/webapi/main.go`) to connect to databases or external resources
-* Write API code inside `service/api`, and create any further package inside `service/` (or subdirectories)
-
-## How to build
-
-If you're not using the WebUI, or if you don't want to embed the WebUI into the final executable, then:
+With Docker and Docker Compose installed, run from the repository root:
 
 ```shell
-go build ./cmd/webapi/
+docker compose up --build
 ```
 
-If you're using the WebUI and you want to embed it into the final executable:
+- Frontend: [http://localhost:8080](http://localhost:8080)
+- Backend API: [http://localhost:3000](http://localhost:3000)
 
-```shell
-./open-node.sh
-# (here you're inside the container)
-yarn run build-embed
-exit
-# (outside the container)
-go build -tags webui ./cmd/webapi/
-```
+The frontend container serves the built application with Nginx. The current Compose configuration stores the SQLite database inside the backend container; it does not configure a persistent volume.
 
-## How to run (in development mode)
+## Run in development mode
 
-You can launch the backend only using:
+The backend requires Go 1.21 or later and a C compiler for the SQLite driver. From the repository root:
 
 ```shell
 go run ./cmd/webapi/
 ```
 
-If you want to launch the WebUI, open a new tab and launch:
+The API listens on port `3000` and creates `decaf.db` in the working directory by default.
+
+For the frontend, use Node.js 20 and the repository's Yarn 4.5.0 release. The checked-in Yarn configuration targets Linux, so use Linux or WSL for this workflow. In another terminal:
 
 ```shell
-./open-node.sh
-# (here you're inside the container)
-yarn run dev
+cd webui
+node .yarn/releases/yarn-4.5.0.cjs run dev
 ```
 
-## How to build for production / homework delivery
+Open the address printed by Vite. The frontend is configured to call `http://localhost:3000` in `webui/vite.config.js`.
+
+Alternatively, `./open-node.sh` opens a temporary Node.js 20 container from a Linux/WSL shell. Inside it, run the same Yarn command above without the `cd webui` step.
+
+## Build
+
+Build the backend from the repository root:
 
 ```shell
-./open-node.sh
-# (here you're inside the container)
-yarn run build-prod
+go build ./cmd/webapi/
 ```
 
-For "Web and Software Architecture" students: before committing and pushing your work for grading, please read the section below named "My build works when I use `yarn run dev`, however there is a Javascript crash in production/grading"
-
-## Known issues
-
-### My build works when I use `yarn run dev`, however there is a Javascript crash in production/grading
-
-Some errors in the code are somehow not shown in `vite` development mode. To preview the code that will be used in production/grading settings, use the following commands:
+Build and preview the frontend from `webui/` using the Linux/WSL environment described above:
 
 ```shell
-./open-node.sh
-# (here you're inside the container)
-yarn run build-prod
-yarn run preview
+node .yarn/releases/yarn-4.5.0.cjs run build-prod
+node .yarn/releases/yarn-4.5.0.cjs run preview
 ```
 
-## License
+The production frontend is generated in `webui/dist/`. Keep the backend running when previewing the application.
+
+To embed the frontend in the Go executable, run `build-embed` from `webui/`, then build from the repository root:
+
+```shell
+go build -tags webui ./cmd/webapi/
+```
+
+## Dependencies
+
+Go dependencies are vendored in `vendor/`. After changing them with `go get` or `go mod tidy`, run `go mod vendor` and commit the updated files.
+
+Frontend dependencies and the Yarn release are stored in `webui/.yarn/`. Keep that directory and `webui/yarn.lock` in version control when updating dependencies.
+
+## Credits and license
+
+The initial project structure comes from the WASA course's **Fantastic coffee (decaffeinated)** template.
 
 See [LICENSE](LICENSE).
